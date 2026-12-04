@@ -13685,3 +13685,32 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(demarre, 800); });
     else setTimeout(demarre, 800);
 })();
+
+// =====================================================================
+// pwaGardeResultats - la liste des resultats de recherche (toponymes d'une
+// commune, recherche par nom) ne se vide plus quand on clique sur la carte.
+// La carte la vidait a tout clic hors du panneau (heritage de l'ancienne
+// liste deroulante). On met les lignes a l'abri pendant ce clic, puis on
+// les remet telles quelles, avec leur position de defilement.
+// =====================================================================
+(function pwaGardeResultats() {
+    if (window._pwaGardeResultats) return;
+    window._pwaGardeResultats = true;
+    document.addEventListener('click', function (e) {
+        var sc = document.getElementById('searchContainer');
+        var res = document.getElementById('searchResults');
+        if (!sc || !res || !res.firstChild || sc.contains(e.target)) return;
+        var tab = document.getElementById('tabSearch');
+        var hautRes = res.scrollTop, hautTab = tab ? tab.scrollTop : 0;
+        var abri = document.createDocumentFragment();
+        while (res.firstChild) abri.appendChild(res.firstChild);
+        setTimeout(function () {
+            // si la carte a entre-temps affiche autre chose, on ne l'ecrase pas
+            if (!res.firstChild) {
+                res.appendChild(abri);
+                res.scrollTop = hautRes;
+                if (tab) tab.scrollTop = hautTab;
+            }
+        }, 0);
+    }, true);
+})();
