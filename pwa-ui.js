@@ -13286,17 +13286,10 @@
     R + '#exportSection #modifCommuneSelect{padding-left:6px!important;padding-right:24px!important;background-position:right 5px center!important;}',
     R + '#exportSection #modifSearchInput{padding-left:6px!important;padding-right:4px!important;}',
     R + '#exportSection #modifCommuneBar{gap:4px!important;}',
-    R + '#exportSection{column-gap:8px!important;}',
     R + '#exportSection select,' + R + '#exportSection input[type="text"],' + R + '#selectionSearchBar input,' + R + '#cfFilters input{padding:7px 8px!important;}',
 
     // --- onglet Modifications : deux rangs au lieu de quatre (projet seul, puis
     // recherche et commune cote a cote) pour laisser la place a la liste
-    R + '#exportSection{display:flex!important;flex-flow:row wrap!important;align-content:flex-start!important;column-gap:14px!important;}',
-    R + '#exportSection>*{flex:1 1 100%!important;min-width:0!important;order:10!important;}',
-    R + '#exportSection>#modifHeader{order:0!important;}',
-    R + '#exportSection>#projetSelectBar{order:1!important;}',
-    R + '#exportSection>#modifSearchBar{order:2!important;flex:1 1 100%!important;}',
-    R + '#exportSection>#modifCommuneBar{order:3!important;flex:1 1 100%!important;}',
     R + '#exportSection #modifSearchInput{flex:1 1 0!important;width:0!important;min-width:0!important;}',
     R + '#exportSection #modifSearchBar button{flex:0 0 auto!important;}',
     R + '#exportSection #modifCommuneSelect{flex:1 1 0!important;width:0!important;min-width:0!important;}',
@@ -13324,7 +13317,10 @@
     R + '#tabSelection>#selectionStatsLite{order:5!important;text-align:left!important;justify-content:flex-start!important;padding:10px 0 4px!important;margin:0!important;border-bottom:1px solid ' + BORD + '!important;}',
     R + '#tabSelection>#selectionList{order:6!important;}',
     R + '#tabSelection>#isolateIndicator{order:7!important;}',
-    R + '#tabSelection>#selectionExport{order:8!important;display:flex!important;flex-wrap:wrap!important;gap:6px!important;position:static!important;background:none!important;padding:12px 0 8px!important;margin:0!important;box-shadow:none!important;border-top:0!important;}',
+    R + '#tabSelection>#selectionExport{order:8!important;display:flex!important;flex-wrap:wrap!important;gap:6px!important;padding:10px 0 8px!important;margin:0!important;box-shadow:none!important;}',
+    '@media (max-width:768px){' + R + '#tabSelection>#selectionExport{position:static!important;background:none!important;border-top:0!important;}}',
+    // panneau etroit de l'ordinateur : les quatre exports sur deux rangs, pour que les libelles tiennent
+    '@media (min-width:769px){' + R4 + '#selectionExport .btn-export-full{flex:1 1 40%!important;}}',
     R + '#selectionExport .export-row{display:contents!important;}',
     R + '#selectionExport .btn-export-full{flex:1 1 20%!important;min-width:0!important;height:36px!important;padding:0 4px!important;margin:0!important;font-size:12px!important;white-space:nowrap!important;}',
     R + '#selectionExport #btnCopyToProject{flex:1 1 100%!important;}',
@@ -13409,6 +13405,12 @@
     R4 + '#panelTabs .panel-tab.active{color:' + INK + '!important;}',
     R4 + '#panelTabs .tab-badge{color:inherit!important;}',
     R4 + 'button:not(.panel-tab) svg,' + R4 + 'button:not(.panel-tab) svg *,' + R4 + 'span[onclick] svg,' + R4 + 'span[onclick] svg *{color:#8a7f76!important;stroke:#8a7f76!important;}',
+
+    // nom coupe faute de place (toponymes, selection) : le symbole garde sa place au bout du nom
+    R + '.result-nom,' + R + '.selection-item-name{position:relative!important;display:inline-block!important;max-width:100%!important;box-sizing:border-box!important;padding-right:22px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;vertical-align:bottom!important;width:fit-content!important;align-self:flex-start!important;justify-self:start!important;}',
+    R + '.result-nom .pwaSobreSym,' + R + '.selection-item-name .pwaSobreSym{position:absolute!important;right:3px!important;top:50%!important;transform:translateY(-50%)!important;margin:0!important;}',
+    R + '.selection-item .selection-item-name{flex:0 1 auto!important;min-width:0!important;}',
+    R + '.selection-item .btn-edit{margin-left:auto!important;}',
 
     // --- icones au trait (posees par le script ci-dessous)
     R + '.pwaSobreIco{width:18px!important;height:18px!important;display:block!important;stroke:currentColor!important;fill:none!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;pointer-events:none!important;}',
