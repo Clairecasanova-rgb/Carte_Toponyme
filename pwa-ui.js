@@ -7277,7 +7277,9 @@
         var forced = isForcedOffline();
         b.style.color = online ? '#2e7d32' : '#c62828';
         var dotColor = online ? '#43a047' : (forced ? '#9b59b6' : '#e53935');
-        var dot = '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + dotColor + '"></span>';
+        // Pastille de couleur retiree (demande du 2026-12-04) : l'etat se lit dans le
+        // libelle et sa couleur. Forme arrondie, libelle et bouton actualiser conserves.
+        var dot = '';
         var label = online ? 'En ligne' : (forced ? 'Hors ligne (test)' : 'Hors ligne');
         // Petit bouton icone "actualiser" a droite du statut, separe par un trait.
         // stopPropagation au click pour ne PAS ouvrir le menu hors-ligne.
@@ -13201,4 +13203,425 @@
             return Promise.resolve();
         };
     });
+})();
+
+// =====================================================================
+// pwaSobreUi - habillage sobre du panneau (theme clair uniquement).
+// Demande du 2026-12-04 : retirer les details "typés" - liserés de
+// couleur, pastilles et carrés de couleur, voyant vert, boutons ronds,
+// cartes arrondies, icones de factures melangees, etiquettes en capitales.
+// Choix de Claire (planches du 4 decembre) : onglets en icones au trait,
+// couleur portee par le symbole de la carte devant la categorie, en-tete
+// des modifications sur deux rangs, boutons ronds et boutons de commune
+// laisses d'origine, champs et listes deroulantes encadres, icones au trait.
+// Aucune fonction retiree : seuls l'habillage et les glyphes changent.
+// Se desactive seul sur un panneau sombre (ancien theme).
+// =====================================================================
+(function pwaSobreUi() {
+    if (window._pwaSobreUi) return;
+    window._pwaSobreUi = true;
+
+    // Couleurs : celles du theme de la carte, pas de teinte ajoutee.
+    // encre #262330 (--ink), brun des etiquettes #6a4638 (--ink2), accent #a3623a, filets #e0e4e3 (--bd2).
+    var INK = '#262330', MUT = '#6a4638', HAIR = '#e0e4e3', BORD = '#aeb4b2', ACC = '#a3623a';
+    // id triple : passer devant les regles du theme, qui empilent deja plusieurs id
+    var R = 'html.pwaSobre body #searchContainer#searchContainer#searchContainer ';
+    var R4 = 'html.pwaSobre body #searchContainer#searchContainer#searchContainer#searchContainer ';
+
+    var css = [
+    // --- onglets principaux : texte, onglet actif souligne, compteur sans bulle
+    R + '#panelTabs{overflow-x:auto!important;scrollbar-width:none!important;flex:1 1 auto!important;min-width:0!important;gap:0!important;align-items:stretch!important;}',
+    R + '#panelTabs::-webkit-scrollbar{display:none!important;}',
+    R + '#panelTabs .panel-tab,' + R + '#drawPanelTabs .draw-tab{display:inline-flex!important;flex-direction:row!important;align-items:center!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;height:44px!important;padding:0 8px!important;margin:0!important;gap:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:' + MUT + '!important;font:500 13px/1 var(--sans,Segoe UI,sans-serif)!important;white-space:nowrap!important;text-transform:none!important;letter-spacing:0!important;transform:none!important;position:relative!important;}',
+    R + '#panelTabs .panel-tab::before,' + R + '#panelTabs .panel-tab::after,' + R + '#drawPanelTabs .draw-tab::before,' + R + '#drawPanelTabs .draw-tab::after{display:none!important;}',
+    R + '#panelTabs .panel-tab.active,' + R + '#drawPanelTabs .draw-tab.active{color:' + INK + '!important;font-weight:600!important;}',
+    // sous-onglets de l'onglet Elements (Nouveau / Liste) ; ceux du Lexique restent d'origine :
+    // gelules grises, l'ouverte en fonce, comme les boutons de commune
+    R + '#drawPanelTabs{display:flex!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:10px 14px 4px!important;gap:8px!important;}',
+    R + '#drawPanelTabs .draw-tab{display:inline-flex!important;align-items:center!important;flex:0 0 auto!important;width:auto!important;height:32px!important;padding:0 14px!important;margin:0!important;border:0!important;border-radius:999px!important;background:#eceeec!important;color:' + INK + '!important;font:400 13px/1 var(--sans,Segoe UI,sans-serif)!important;text-transform:none!important;letter-spacing:0!important;box-shadow:none!important;}',
+    R + '#drawPanelTabs .draw-tab.active{background:#3a3646!important;color:#fff!important;font-weight:400!important;}',
+    R + '#drawPanelTabs .draw-tab.active .tab-badge{color:#fff!important;}',
+    // onglet principal ouvert : une petite encoche sous l'icone, qui pointe vers le contenu
+    R + '#panelTabs .panel-tab.active{box-shadow:none!important;overflow:visible!important;}',
+    R + '#panelHeader{border-bottom:1px solid #9a948a!important;}',
+    R + '#panelTabs .panel-tab.active::after{display:block!important;content:""!important;position:absolute!important;left:50%!important;bottom:-1px!important;width:9px!important;height:9px!important;margin-left:-5px!important;background:#fbfbfa!important;border-left:1px solid #9a948a!important;border-top:1px solid #9a948a!important;border-right:0!important;border-bottom:0!important;transform:translateY(50%) rotate(45deg)!important;}',
+    R + '#drawPanelTabs .tab-icon,' + R + '#panelTabs .tab-label{display:none!important;}',
+    R + '#panelTabs .tab-icon{display:inline-flex!important;align-items:center!important;font-size:0!important;line-height:0!important;color:inherit!important;}',
+    R + '#panelTabs .tab-icon svg{width:21px!important;height:21px!important;stroke:currentColor!important;fill:none!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;}',
+    R + '#panelTabs .panel-tab{padding:0 12px!important;}',
+    R + '#drawPanelTabs .tab-label{display:inline!important;font:inherit!important;color:inherit!important;}',
+    R + '.tab-badge{position:static!important;display:none!important;background:none!important;color:' + MUT + '!important;font:400 12px/1 var(--sans,Segoe UI,sans-serif)!important;padding:0!important;margin:0 0 0 5px!important;min-width:0!important;height:auto!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important;}',
+    R + '.tab-badge.visible{display:inline!important;}',
+    R + '#panelHeaderActions{box-shadow:none!important;background:none!important;}',
+    R + '#panelHeaderActions button{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:' + MUT + '!important;}',
+
+    // --- aucun arrondi marque, aucune ombre, aucun halo sur les commandes
+    R + 'button:not(.lex-tab){border-radius:2px!important;box-shadow:none!important;}',
+    R + 'input,' + R + 'select,' + R + 'textarea{box-shadow:none!important;}',
+
+    // --- en-tete de l'onglet Modifications : une ligne, plus de voyant
+    R + '#connectionStatus{display:none!important;}',
+    R + '#modifHeader{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0!important;min-height:0!important;}',
+    R + '#tabModifs.pwaSobreStats{position:relative!important;}',
+    R + '#tabModifs.pwaSobreStats #modifStatus{display:none!important;}',
+    R + '#tabModifs.pwaSobreStats #btnRefresh{position:absolute!important;top:2px!important;right:14px!important;}',
+    R + '#tabModifs.pwaSobreStats #modifsStatsLite .stats-line{justify-content:flex-start!important;text-align:left!important;padding-right:52px!important;min-height:36px!important;align-items:center!important;}',
+    R + '#tabModifs.pwaSobreStats #modifsStatsLite .stats-line span:first-child{font:600 13px/1.3 var(--sans,Segoe UI,sans-serif)!important;color:' + INK + '!important;}',
+    R + '#modifiedCount{font:600 13px/1.3 var(--sans,Segoe UI,sans-serif)!important;color:' + INK + '!important;}',
+    // les boutons ronds d'origine (actualiser) gardent leur forme
+    R + '#btnRefresh,' + R + '.btn-refresh-icon{border-radius:50%!important;}',
+
+    // --- barres de formulaire : plus de fonds colores, etiquettes en minuscules, champs soulignes
+    R + '#projetSelectBar,' + R + '#modifSearchBar,' + R + '#modifCommuneBar,' + R + '#selectionSearchBar,' + R + '#cfFilters,' + R + '#cfFilters>div,' + R + '#savedSelectionsBar,' + R + '#customFeaturesToolbar,' + R + '#selectionToolbar{background:none!important;border-top:0!important;border-left:0!important;border-right:0!important;border-bottom:1px solid ' + HAIR + '!important;border-radius:0!important;box-shadow:none!important;}',
+    R + 'label{text-transform:none!important;letter-spacing:0!important;font-weight:400!important;color:' + MUT + '!important;}',
+    // cases et listes deroulantes bien visibles : cadre, fond blanc ; on ne touche qu'a la
+    // couleur de fond, pour garder la fleche que le theme dessine dans les listes
+    R + 'select,' + R + 'input[type="text"],' + R + 'input[type="search"],' + R + 'input:not([type]),' + R + 'textarea{background-color:#fff!important;border:1px solid ' + BORD + '!important;border-radius:4px!important;outline:none!important;color:' + INK + '!important;}',
+    R + 'select:focus,' + R + 'input:focus,' + R + 'textarea:focus{border-color:' + ACC + '!important;}',
+    // toutes les listes deroulantes portent la meme fleche, bien visible
+    R + 'select{-webkit-appearance:none!important;appearance:none!important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%232b2622%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6-6%27/%3E%3C/svg%3E\")!important;background-repeat:no-repeat!important;background-position:right 8px center!important;background-size:15px 15px!important;padding-right:30px!important;}',
+    R + '#searchInput{padding-left:10px!important;}',
+    R + '#exportSection #modifCommuneSelect{padding-left:6px!important;padding-right:24px!important;background-position:right 5px center!important;}',
+    R + '#exportSection #modifSearchInput{padding-left:6px!important;padding-right:4px!important;}',
+    R + '#exportSection #modifCommuneBar{gap:4px!important;}',
+    R + '#exportSection{column-gap:8px!important;}',
+    R + '#exportSection select,' + R + '#exportSection input[type="text"],' + R + '#selectionSearchBar input,' + R + '#cfFilters input{padding:7px 8px!important;}',
+
+    // --- onglet Modifications : deux rangs au lieu de quatre (projet seul, puis
+    // recherche et commune cote a cote) pour laisser la place a la liste
+    R + '#exportSection{display:flex!important;flex-flow:row wrap!important;align-content:flex-start!important;column-gap:14px!important;}',
+    R + '#exportSection>*{flex:1 1 100%!important;min-width:0!important;order:10!important;}',
+    R + '#exportSection>#modifHeader{order:0!important;}',
+    R + '#exportSection>#projetSelectBar{order:1!important;}',
+    R + '#exportSection>#modifSearchBar{order:2!important;flex:1 1 100%!important;}',
+    R + '#exportSection>#modifCommuneBar{order:3!important;flex:1 1 100%!important;}',
+    R + '#exportSection #modifSearchInput{flex:1 1 0!important;width:0!important;min-width:0!important;}',
+    R + '#exportSection #modifSearchBar button{flex:0 0 auto!important;}',
+    R + '#exportSection #modifCommuneSelect{flex:1 1 0!important;width:0!important;min-width:0!important;}',
+    R + '#exportSection #projetSelectBar label,' + R + '#exportSection #modifCommuneBar label{display:none!important;}',
+
+    // --- petits boutons d'action : un seul gabarit, trait fin, sans couleur
+    R + '.filter-btn,' + R + '.quick-btn,' + R + '.sel-btn,' + R + '.btn-cf-action,' + R + '.multi-btn,' + R + '#modifSearchBar button,' + R + '#selectionSearchBar button,' + R + '#cfFilters button,' + R + '.btn-photo-upload{background:none!important;color:' + INK + '!important;border:1px solid ' + BORD + '!important;border-radius:2px!important;box-shadow:none!important;font-weight:400!important;}',
+    R + '#modifSearchBar button,' + R + '#selectionSearchBar button{border:0!important;color:' + MUT + '!important;}',
+    R + '.btn-export-full,' + R + '.btn-modif-action,' + R + '.diffuser-btn,' + R + '.btn-draw-action.secondary{background:none!important;color:' + INK + '!important;border:1px solid ' + BORD + '!important;border-radius:2px!important;box-shadow:none!important;font-weight:500!important;}',
+    R + '.btn-projet,' + R + '.btn-draw-action.primary,' + R + '#btnCopyToProject{border-radius:2px!important;box-shadow:none!important;}',
+
+    // --- onglet Selection : boutons en toutes lettres (libelles poses par le script)
+    R + '.quick-btn,' + R + '.sel-btn{width:auto!important;height:auto!important;min-width:0!important;padding:7px 6px!important;font:400 12.5px/1.2 var(--sans,Segoe UI,sans-serif)!important;white-space:nowrap!important;}',
+    R + '#selectionToolbar,' + R + '#savedSelectionsBar{flex-wrap:wrap!important;gap:8px!important;}',
+    R + '#selectionQuickActions{flex:1 1 100%!important;width:100%!important;flex-wrap:wrap!important;gap:4px!important;justify-content:flex-start!important;margin:0!important;}',
+    // le compteur est deja ecrit sur la ligne au-dessus : la place va aux boutons
+    R + '#selectionStatsLite~#selectionToolbar #selectionInfo{display:none!important;}',
+    R + '#savedSelectionsBar select{flex:1 1 55%!important;min-width:0!important;}',
+
+    // --- onglet Elements, barre de la liste : memes hauteurs, memes ecarts, alignes sur une ligne
+    R + '#customFeaturesToolbar{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;padding:10px 0!important;}',
+    R + '#customFeaturesToolbar>div{display:flex!important;align-items:center!important;gap:6px!important;margin:0!important;}',
+    R + '#customFeaturesToolbar select,' + R + '#customFeaturesToolbar button{height:32px!important;min-height:0!important;box-sizing:border-box!important;margin:0!important;line-height:1!important;font-size:12px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;}',
+    R + '#customFeaturesToolbar select{padding:0 28px 0 8px!important;}',
+    R + '#customFeaturesToolbar .btn-cf-action{min-width:32px!important;padding:0 8px!important;}',
+    R + '#customFeaturesToolbar .btn-refresh-icon{width:32px!important;min-width:32px!important;padding:0!important;}',
+    R + '#cfFilters>div{align-items:center!important;gap:6px!important;}',
+    R + '#cfFilters input,' + R + '#cfFilters button{height:34px!important;box-sizing:border-box!important;margin:0!important;}',
+    R + '#cfFilters button{min-width:34px!important;padding:0 9px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;}',
+
+    // --- filtres de la liste des elements (Categorie, Couleur, Commune, Periode) : trois colonnes
+    // fixes - etiquette, liste, boutons - pour que les lignes s'alignent entre elles ; boutons et
+    // pastille de couleur au meme gabarit. On ne touche pas a display : la carte masque des lignes.
+    R + '#cfFilters .pwaCfLab{padding:6px 0!important;gap:8px!important;align-items:center!important;border-top:0!important;grid-template-columns:62px minmax(0,1fr) 140px!important;}',
+    R + '#cfFilters .pwaCfLab>label{flex:0 0 62px!important;min-width:0!important;font-size:11px!important;}',
+    R + '#cfFilters .pwaCfLab>select{flex:1 1 0!important;width:100%!important;min-width:0!important;max-width:none!important;height:34px!important;box-sizing:border-box!important;padding:0 28px 0 8px!important;}',
+    R + '#cfFilters .pwaCfLab>div{flex:0 0 140px!important;width:140px!important;margin:0!important;justify-self:start!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:4px!important;}',
+    // le bouton + (ajouter a la selection) en premier sur chaque ligne : il forme une colonne
+    R + '#cfFilters .pwaCfLab .filter-btn-add{order:-1!important;background:none!important;}',
+    R + '#cfFilters .pwaCfLab button,' + R + '#cfFilters .pwaCfLab input[type="color"],' + R + '#cfFilters .pwaCfLab>div>div{width:32px!important;min-width:32px!important;height:32px!important;box-sizing:border-box!important;margin:0!important;padding:0!important;border:1px solid ' + BORD + '!important;border-radius:2px!important;}',
+    R + '#cfFilters .pwaCfLab input[type="color"]{padding:3px!important;background:#fff!important;}',
+
+    // --- listes : ni liseré, ni carré de couleur, ni carte arrondie ; une ligne, un filet
+    // (le liseré est pose en style inline !important par la carte : on le rogne)
+    R + '.correction-item,' + R + '.custom-feature-item,' + R + '.cf-item,' + R + '.selection-item{background:none!important;border-top:0!important;border-right:0!important;border-bottom:1px solid ' + HAIR + '!important;border-radius:0!important;box-shadow:none!important;margin:0 0 0 -3px!important;padding:10px 0 10px 3px!important;clip-path:inset(0 0 0 3px)!important;align-items:center!important;}',
+    R + '.cf-color{display:none!important;}',
+    R + '.correction-item-content div[style*="font-weight:bold"],' + R + '.cf-name,' + R + '.selection-item .item-name{color:' + INK + '!important;font-weight:600!important;}',
+    R + '.correction-item-content div:not([style*="font-weight:bold"]),' + R + '.cf-category{color:' + MUT + '!important;}',
+    R + '.cf-photo-indicator{background:none!important;border:0!important;border-radius:0!important;padding:0!important;color:' + MUT + '!important;}',
+    R + '.correction-item>button,' + R + '.correction-item>span[onclick],' + R + '.cf-btn{background:none!important;color:#5b534b!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:6px!important;margin:0 0 0 4px!important;font-size:0!important;line-height:0!important;opacity:1!important;display:inline-flex!important;align-items:center!important;}',
+    R + '#correctionsList>div:not(.correction-item):not(#emptyCorrections){text-align:left!important;color:' + MUT + '!important;font:400 11px/1.3 var(--sans,Segoe UI,sans-serif)!important;margin:0!important;padding:10px 0 4px!important;border-top:0!important;border-bottom:1px solid ' + BORD + '!important;background:none!important;}',
+
+    // --- onglet Elements : etat et formulaire
+    R + '#drawStatus{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-align:left!important;padding:10px 0 2px!important;color:' + MUT + '!important;font:400 12px/1.3 var(--sans,Segoe UI,sans-serif)!important;}',
+    R + '#customFeaturesInfo,' + R + '#selectionInfo{color:' + INK + '!important;font:600 13px/1.3 var(--sans,Segoe UI,sans-serif)!important;}',
+    R + '#customFeaturesInfo span,' + R + '#selectionInfo span{color:inherit!important;font:inherit!important;}',
+
+    // --- onglet Projet : plus de bloc a liseré
+    R + '.projet-current{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:2px 0 8px!important;}',
+    R + '.projet-current span{color:' + INK + '!important;font-weight:600!important;}',
+    R + '.projet-current span.pwaSobreNb{display:block!important;margin-top:3px!important;font:400 11px/1.3 var(--sans,Segoe UI,sans-serif)!important;color:' + MUT + '!important;}',
+    R + '.projet-section-title{text-transform:none!important;letter-spacing:0!important;}',
+
+    R + '#emptySelection .empty-icon{display:none!important;}',
+    // la pastille reste dans la grille (largeur nulle) pour ne pas decaler les colonnes
+    R + '.result-color,' + R + '.item-color{visibility:hidden!important;width:0!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;}',
+    R + '.search-result{background:none!important;border-top:0!important;border-left:0!important;border-right:0!important;border-bottom:1px solid ' + HAIR + '!important;border-radius:0!important;box-shadow:none!important;}',
+    R + '.result-nom{color:' + INK + '!important;}',
+    R + '.result-tag{font-family:var(--sans,Segoe UI,sans-serif)!important;background:none!important;border:0!important;color:' + MUT + '!important;letter-spacing:0!important;}',
+    R + '.btn-add{background:none!important;border:0!important;color:#5b534b!important;opacity:1!important;}',
+
+    // --- la couleur de l'element : le symbole de la carte, en petit, juste apres le nom
+    R + '.pwaSobreSym{display:inline-block!important;vertical-align:-2px!important;margin-left:7px!important;line-height:0!important;}',
+    R + '.pwaSobreSym svg{display:block!important;width:14px!important;height:14px!important;}',
+
+    // --- les lignes de compteurs en tete des onglets Projet, Recherche et Lexique sont masquees,
+    // mais leurs chiffres restent affiches : le script les reporte la ou ils servent (bouton
+    // "Toutes", lien "Par commune", champ et sous-onglet du Lexique, ligne du projet actuel).
+    R + '#projetStatsLite,' + R + '#lexiqueStatsLite,' + R + '#datasetInfo{display:none!important;}',
+
+    // --- teinte des icones : gris doux de la carte (--ink3), seul l'onglet ouvert en noir.
+    // Le theme impose sa couleur aux svg : on fixe donc le trace lui-meme, avec un id de plus.
+    R4 + '#panelTabs .panel-tab,' + R4 + '#panelHeaderActions button{color:#8a7f76!important;}',
+    R4 + '#panelTabs .panel-tab.active{color:' + INK + '!important;}',
+    R4 + '#panelTabs .tab-badge{color:inherit!important;}',
+    R4 + 'button:not(.panel-tab) svg,' + R4 + 'button:not(.panel-tab) svg *,' + R4 + 'span[onclick] svg,' + R4 + 'span[onclick] svg *{color:#8a7f76!important;stroke:#8a7f76!important;}',
+
+    // --- icones au trait (posees par le script ci-dessous)
+    R + '.pwaSobreIco{width:18px!important;height:18px!important;display:block!important;stroke:currentColor!important;fill:none!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;pointer-events:none!important;}',
+    R + '[data-pwa-sobre]{align-items:center!important;justify-content:center!important;}',
+    R + '#datasetInfo,' + R + '#datasetInfo span{font-family:var(--sans,Segoe UI,sans-serif)!important;letter-spacing:0!important;}'
+    ].join('\n');
+
+    // Glyphes heterogenes -> une seule famille d'icones au trait.
+    var P = {
+        plus: '<path d="M12 5v14M5 12h14"/>',
+        crayon: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>',
+        chevron: '<path d="M9 5l7 7-7 7"/>',
+        croix: '<path d="M6 6l12 12M18 6L6 18"/>',
+        tourne: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
+        coche: '<rect x="4" y="4" width="16" height="16"/><path d="M8 12l3 3 5-6"/>',
+        cadre: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+        anneau2: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
+        anneauPoint: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
+        anneauPlein: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor"/>',
+        anneau: '<circle cx="12" cy="12" r="8"/>',
+        dossier: '<path d="M3 6h6l2 2h10v11H3z"/>',
+        loupe: '<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/>',
+        epingle: '<path d="M12 21s-7-7-7-12a7 7 0 0 1 14 0c0 5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+        liste: '<path d="M5 7h14M5 12h14M5 17h14"/>',
+        livre: '<path d="M5 4h13v16H5z"/><path d="M5 16h13"/>'
+    };
+    var ONGLETS = { projet: 'dossier', search: 'loupe', tabCustom: 'epingle', modifs: 'crayon', selection: 'liste', tabLexique: 'livre' };
+
+    // Symbole de la carte en petit : epingle (point), contour (surface, toponyme), trait (ligne).
+    function symbole(type, c) {
+        if (type === 'pt') return '<svg viewBox="0 0 20 20"><path d="M10 19S3.5 11.6 3.5 7.6a6.5 6.5 0 0 1 13 0C16.5 11.6 10 19 10 19z" fill="' + c + '" stroke="#fff" stroke-width="1"/><circle cx="10" cy="7.6" r="2.3" fill="#fff"/></svg>';
+        if (type === 'ln') return '<svg viewBox="0 0 20 20"><path d="M2.5 14.5 8 8l4 4 5.5-7.5" fill="none" stroke="' + c + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        return '<svg viewBox="0 0 20 20"><path d="M3.5 6 11 3l6 5-2.5 8.5H5.5z" fill="' + c + '" fill-opacity=".25" stroke="' + c + '" stroke-width="2" stroke-linejoin="round"/></svg>';
+    }
+    var GLYPHES = {
+        '+': 'plus', '✎': 'crayon', '➤': 'chevron', '✕': 'croix', 'X': 'croix', '×': 'croix',
+        '↻': 'tourne', '⟳': 'tourne', '☑': 'coche', '⛶': 'cadre',
+        '◎': 'anneau2', '⊙': 'anneauPoint', '◉': 'anneauPlein', '○': 'anneau'
+    };
+    var LIBELLES = {
+        btnZoomAll: 'Voir tout', btnPointsOnly: 'Points seuls', btnIsolate: 'Isoler', btnExitIsolate: 'Tout afficher',
+        btnMultiSelect: 'Multi-s\u00E9lection', btnClearAll: 'Effacer',
+        btnUpdateSelection: 'Mettre \u00E0 jour', btnSaveSelection: 'Nouvelle', btnDeleteSelection: 'Supprimer'
+    };
+    var TEXTES = [
+        [/^Elements personnalises/, 'Éléments personnalisés'],
+        [/^Pret - /, 'Prêt - '],
+        [/^Creer /, 'Créer ']
+    ];
+
+    function svg(nom) {
+        return '<svg class="pwaSobreIco" viewBox="0 0 24 24" aria-hidden="true">' + P[nom] + '</svg>';
+    }
+
+    function clair(el) {
+        var m = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s\/]+([\d.]+))?/.exec(getComputedStyle(el).backgroundColor || '');
+        if (!m) return true;
+        if (m[4] !== undefined && parseFloat(m[4]) < 0.5) return true;
+        return (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) > 150;
+    }
+
+    // Identifiants des projets rattaches a cette carte (voir chargerListeProjets2 de la carte).
+    function projetsRattaches() {
+        var vus = {}, ids = [];
+        var a = (typeof window.PROJETS_DISPONIBLES !== 'undefined' && window.PROJETS_DISPONIBLES) || [];
+        var b = (typeof window._projetsAssociesCarte !== 'undefined' && window._projetsAssociesCarte) || [];
+        a.concat(b).forEach(function (pp) {
+            var id = pp && parseInt(pp.id, 10);
+            if (id > 0 && !vus[id]) { vus[id] = true; ids.push(id); }
+        });
+        return ids.sort(function (x, y) { return x - y; });
+    }
+    var enCours = false;
+    function passe() {
+        var sc = document.getElementById('searchContainer');
+        if (!sc) return;
+        enCours = true;
+        try {
+            // onglet Selection : le libelle a la place du glyphe (l'infobulle garde le texte long)
+            for (var idb in LIBELLES) {
+                var bt = document.getElementById(idb);
+                if (bt && sc.contains(bt) && bt.textContent !== LIBELLES[idb]) bt.textContent = LIBELLES[idb];
+            }
+            // glyphes -> icones (le bouton garde son onclick ; seul son contenu change)
+            var cibles = sc.querySelectorAll('button, span[onclick]');
+            for (var i = 0; i < cibles.length; i++) {
+                var el = cibles[i];
+                if (el.children.length) continue;
+                var t = (el.textContent || '').trim();
+                var nom = GLYPHES[t];
+                if (!nom) continue;
+                if (!el.getAttribute('aria-label') && el.title) el.setAttribute('aria-label', el.title);
+                el.setAttribute('data-pwa-sobre', t);
+                el.innerHTML = svg(nom);
+            }
+            // couleur de l'element -> symbole de la carte devant la categorie ; il dit aussi
+            // la nature de l'element, le prefixe [P] du nom devient donc inutile
+            var lignes = sc.querySelectorAll('.correction-item, .custom-feature-item, .cf-item, .search-result');
+            for (var q = 0; q < lignes.length; q++) {
+                var li = lignes[q], coul = '', cat = null, nomEl = null, hote = null, type = 'pg';
+                if (li.classList.contains('search-result')) {
+                    var rc = li.querySelector('.result-color');
+                    coul = rc ? rc.style.backgroundColor : '';
+                    cat = li.querySelector('.result-commune');
+                    hote = li.querySelector('.result-nom');
+                } else {
+                    coul = li.style.borderLeftColor;
+                    var dv = li.querySelectorAll('.correction-item-content > div');
+                    cat = li.querySelector('.cf-category') || dv[1];
+                    nomEl = dv[0] || null;
+                    hote = li.querySelector('.cf-name') || nomEl;
+                    if (li.classList.contains('point')) type = 'pt';
+                    else if (li.classList.contains('polyline')) type = 'ln';
+                    else if (li.classList.contains('polygon')) type = 'pg';
+                    else type = 'pt';
+                }
+                if (!coul || !hote) continue;
+                if (nomEl && !nomEl.children.length) {
+                    var mm = /^\[([A-Za-z])\]\s*/.exec(nomEl.textContent);
+                    if (mm) {
+                        li.setAttribute('data-pwa-type', mm[1].toUpperCase());
+                        nomEl.textContent = nomEl.textContent.replace(/^\[[A-Za-z]\]\s*/, '');
+                    }
+                }
+                // le type releve dans le prefixe est garde sur la ligne : il doit survivre aux passes suivantes
+                var tp = li.getAttribute('data-pwa-type');
+                if (tp) type = (tp === 'P') ? 'pt' : (tp === 'L' ? 'ln' : 'pg');
+                var cle = type + '|' + coul;
+                var sy = hote.querySelector('.pwaSobreSym');
+                if (sy && sy.getAttribute('data-c') === cle) continue;
+                if (!sy) { sy = document.createElement('span'); sy.className = 'pwaSobreSym'; hote.appendChild(sy); }
+                sy.setAttribute('data-c', cle);
+                sy.innerHTML = symbole(type, coul);
+            }
+            // onglets principaux : une icone au trait par onglet
+            var tabs = sc.querySelectorAll('#panelTabs .panel-tab');
+            for (var u = 0; u < tabs.length; u++) {
+                var tb = tabs[u], ic = tb.querySelector('.tab-icon');
+                var nomIc = ONGLETS[tb.getAttribute('data-tab') || tb.getAttribute('data-modern-tab')];
+                if (!ic || !nomIc || ic.getAttribute('data-pwa-ico') === nomIc) continue;
+                ic.setAttribute('data-pwa-ico', nomIc);
+                ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + P[nomIc] + '</svg>';
+                if (!tb.getAttribute('aria-label') && tb.title) tb.setAttribute('aria-label', tb.title);
+            }
+            // compteurs : lus dans les lignes masquees (que la carte tient a jour) et reportes
+            var lis = function (id) {
+                var e = document.getElementById(id), o = [];
+                if (e) { var sp = e.querySelectorAll('span:not(.sep)'); for (var z = 0; z < sp.length; z++) o.push((sp[z].textContent || '').trim()); }
+                return o;
+            };
+            var nb = function (liste, mot) {
+                for (var z = 0; z < liste.length; z++) { if (liste[z].indexOf(mot) !== -1) { var m2 = /[\d][\d\s.,]*/.exec(liste[z]); return m2 ? m2[0].trim() : ''; } }
+                return '';
+            };
+            var dsI = lis('datasetInfo'), nTopo = nb(dsI, 'toponyme'), nCom = nb(dsI, 'commune');
+            var toutes = sc.querySelector('.commune-chip[data-commune=""]');
+            if (toutes && nTopo) {
+                var sm = toutes.querySelector('small');
+                if (!sm) { sm = document.createElement('small'); toutes.appendChild(document.createTextNode(' ')); toutes.appendChild(sm); }
+                if (sm.textContent !== nTopo) sm.textContent = nTopo;
+            }
+            var parCom = sc.querySelector('#searchHints .hint[data-hint="/"]');
+            if (parCom && nCom) { var tc = 'Par commune (' + nCom + ')'; if (parCom.textContent !== tc) parCom.textContent = tc; }
+            var lxI = lis('lexiqueStatsLite'), nTer = nb(lxI, 'terme'), nCtb = nb(lxI, 'contribution');
+            var lxIn = document.getElementById('lexiqueSearchInput');
+            if (lxIn && nTer) { var ph = 'Rechercher parmi ' + nTer + ' termes...'; if (lxIn.placeholder !== ph) lxIn.placeholder = ph; }
+            var lxTabs = sc.querySelectorAll('#lexiqueTabs .lex-tab');
+            if (lxTabs.length > 1 && nCtb) { var tl = 'Contribuer (' + nCtb + ')'; if (lxTabs[1].textContent !== tl) lxTabs[1].textContent = tl; }
+            // projets rattaches a la carte : liste d'origine de la carte + projets associes depuis
+            // (crees sur cette carte ou rattaches par l'administration), sans doublon
+            var rat = projetsRattaches();
+            var pc = document.getElementById('projetActuelInfo');
+            if (pc) {
+                var ln = pc.querySelector('.pwaSobreNb');
+                if (!ln) { ln = document.createElement('span'); ln.className = 'pwaSobreNb'; pc.appendChild(ln); }
+                // elements personnalises : ceux du projet ACTIF seulement (compteur tenu par la carte)
+                var cfc = document.getElementById('customFeatureCount');
+                var nAct = cfc ? (cfc.textContent || '').trim() : '';
+                var morceaux = [];
+                if (/^\d+$/.test(nAct)) morceaux.push(nAct + (nAct === '1' || nAct === '0' ? ' élément personnalisé' : ' éléments personnalisés') + ' dans ce projet');
+                if (rat.length) morceaux.push(rat.length + (rat.length > 1 ? ' projets rattachés' : ' projet rattaché') + ' à cette carte');
+                var tp2 = morceaux.join(' · ');
+                if (ln.textContent !== tp2) ln.textContent = tp2;
+            }
+            // "Copier vers un autre projet" : sans la petite fleche devant
+            var bcp = document.getElementById('btnCopyToProject');
+            if (bcp && !bcp.children.length && /^\s*↗/.test(bcp.textContent)) bcp.textContent = bcp.textContent.replace(/^\s*↗\s*/, '');
+            // libelles
+            var lab = sc.querySelector('.panel-tab[data-tab="modifs"] .tab-label');
+            if (lab && lab.textContent !== 'Modifs') lab.textContent = 'Modifs';
+            var pl = sc.querySelector('#projetSelectBar label');
+            if (pl && /:\s*$/.test(pl.textContent)) pl.textContent = pl.textContent.replace(/\s*:\s*$/, '');
+            var tm = document.getElementById('tabModifs');
+            if (tm) {
+                var a = !!document.getElementById('modifsStatsLite');
+                if (tm.classList.contains('pwaSobreStats') !== a) tm.classList.toggle('pwaSobreStats', a);
+            }
+            var titres = sc.querySelectorAll('#correctionsList > div:not(.correction-item), #drawStatus, .projet-section-title, .btn-projet');
+            for (var j = 0; j < titres.length; j++) {
+                var d = titres[j];
+                if (d.children.length) continue;
+                for (var k = 0; k < TEXTES.length; k++) {
+                    if (TEXTES[k][0].test(d.textContent)) d.textContent = d.textContent.replace(TEXTES[k][0], TEXTES[k][1]);
+                }
+            }
+        } catch (e) { /* habillage seulement : ne jamais casser la carte */ }
+        enCours = false;
+    }
+
+    var prevu = null;
+    function planifie() {
+        if (enCours || prevu) return;
+        prevu = setTimeout(function () { prevu = null; passe(); }, 60);
+    }
+
+    function demarre() {
+        var sc = document.getElementById('searchContainer');
+        if (!sc || !document.body) { setTimeout(demarre, 500); return; }
+        if (!clair(sc)) return; // ancien theme sombre : on ne touche a rien
+        if (!document.getElementById('pwaSobreStyle')) {
+            var st = document.createElement('style');
+            st.id = 'pwaSobreStyle';
+            st.textContent = css;
+            document.head.appendChild(st);
+        }
+        document.documentElement.classList.add('pwaSobre');
+        sc.addEventListener('click', function (e) {
+            var t = e.target && e.target.closest ? e.target.closest('#panelTabs .panel-tab') : null;
+            if (t && t.scrollIntoView) { try { t.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (_e) {} }
+        }, true);
+        passe();
+        try {
+            new MutationObserver(planifie).observe(sc, { childList: true, subtree: true, characterData: true });
+        } catch (e) {}
+        // la feuille doit rester la derniere : le theme injecte parfois les siennes apres coup
+        setTimeout(function () {
+            var s = document.getElementById('pwaSobreStyle');
+            if (s && s !== document.head.lastElementChild) document.head.appendChild(s);
+            passe();
+        }, 4000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(demarre, 800); });
+    else setTimeout(demarre, 800);
 })();
