@@ -1887,7 +1887,9 @@
             });
             f.addEventListener('change', etiquette);
             f.addEventListener('click', function() { setTimeout(etiquette, 0); });
-            if (Math.min(screen.width, screen.height) <= 820) f.classList.add('cfReplie');
+            // Filtres replies par defaut sur tous les ecrans (demande du 2026-12-04) ;
+            // le bouton Filtres les ouvre et indique combien sont actifs.
+            f.classList.add('cfReplie');
             etiquette();
         }
         if (document.readyState === 'loading') {
@@ -13345,7 +13347,9 @@
     R + '#customFeaturesToolbar select{padding:0 28px 0 8px!important;}',
     R + '#customFeaturesToolbar .btn-cf-action{min-width:32px!important;padding:0 8px!important;}',
     R + '#customFeaturesToolbar .btn-refresh-icon{width:32px!important;min-width:32px!important;padding:0!important;}',
+    R + '#customFeaturesToolbar{flex-wrap:wrap!important;row-gap:6px!important;}',
     R + '#cfFilters>div{align-items:center!important;gap:6px!important;}',
+    '@media (min-width:769px){' + R4 + '#cfFilters .pwaCfLab{grid-template-columns:54px minmax(0,1fr) 124px!important;}' + R4 + '#cfFilters .pwaCfLab>label{flex:0 0 54px!important;}' + R4 + '#cfFilters .pwaCfLab>div{flex:0 0 124px!important;width:124px!important;gap:3px!important;}' + R4 + '#cfFilters .pwaCfLab button,' + R4 + '#cfFilters .pwaCfLab input[type="color"],' + R4 + '#cfFilters .pwaCfLab>div>div{width:28px!important;min-width:28px!important;height:28px!important;}' + R4 + '#cfFilters .pwaCfLab>select{padding:0 22px 0 6px!important;background-position:right 4px center!important;}}',
     R + '#cfFilters input,' + R + '#cfFilters button{height:34px!important;box-sizing:border-box!important;margin:0!important;}',
     R + '#cfFilters button{min-width:34px!important;padding:0 9px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;}',
 
@@ -13407,10 +13411,34 @@
     R4 + 'button:not(.panel-tab) svg,' + R4 + 'button:not(.panel-tab) svg *,' + R4 + 'span[onclick] svg,' + R4 + 'span[onclick] svg *{color:#8a7f76!important;stroke:#8a7f76!important;}',
 
     // nom coupe faute de place (toponymes, selection) : le symbole garde sa place au bout du nom
-    R + '.result-nom,' + R + '.selection-item-name{position:relative!important;display:inline-block!important;max-width:100%!important;box-sizing:border-box!important;padding-right:22px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;vertical-align:bottom!important;width:fit-content!important;align-self:flex-start!important;justify-self:start!important;}',
-    R + '.result-nom .pwaSobreSym,' + R + '.selection-item-name .pwaSobreSym{position:absolute!important;right:3px!important;top:50%!important;transform:translateY(-50%)!important;margin:0!important;}',
+    R + '.result-nom,' + R + '.cf-name,' + R + '.selection-item-name{position:relative!important;display:inline-block!important;max-width:100%!important;box-sizing:border-box!important;padding-right:22px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;vertical-align:bottom!important;width:fit-content!important;align-self:flex-start!important;justify-self:start!important;}',
+    R + '.result-nom .pwaSobreSym,' + R + '.cf-name .pwaSobreSym,' + R + '.selection-item-name .pwaSobreSym{position:absolute!important;right:3px!important;top:50%!important;transform:translateY(-50%)!important;margin:0!important;}',
     R + '.selection-item .selection-item-name{flex:0 1 auto!important;min-width:0!important;}',
+    // dans la liste des elements, le nom reste seul sur sa ligne (la mention des photos vient dessous)
+    R + '.cf-info .cf-name{display:block!important;}',
     R + '.selection-item .btn-edit{margin-left:auto!important;}',
+
+    // --- barres de defilement : le curseur seul, toujours visible (pas de rail, pas de fleches).
+    // Le theme fixe scrollbar-width/color, qui priment sur les regles ::-webkit-scrollbar : on les
+    // remet a auto pour reprendre la main, sauf la ou ces regles n'existent pas (Firefox).
+    R4 + '*,' + 'html.pwaSobre body #modernDetailPanel,' + 'html.pwaSobre body #modernDetailPanel *{scrollbar-width:auto!important;scrollbar-color:auto!important;}',
+    R4 + '*::-webkit-scrollbar,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar,' + 'html.pwaSobre body #modernDetailPanel::-webkit-scrollbar{width:8px!important;height:8px!important;background:transparent!important;}',
+    R4 + '*::-webkit-scrollbar-track,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar-track{background:transparent!important;border:0!important;box-shadow:none!important;}',
+    R4 + '*::-webkit-scrollbar-thumb,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar-thumb{background:#8a7f76!important;border-radius:4px!important;border:0!important;}',
+    R4 + '*::-webkit-scrollbar-button,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar-button{display:none!important;width:0!important;height:0!important;}',
+    '@supports not selector(::-webkit-scrollbar){' + R4 + '*,' + 'html.pwaSobre body #modernDetailPanel *{scrollbar-width:thin!important;scrollbar-color:#8a7f76 transparent!important;}}',
+    R4 + '#panelTabs{scrollbar-width:none!important;}',
+
+    // --- fenetre de description d'un element : bouton plein ecran (le bouton existe dans la carte
+    // mais n'etait jamais affiche). Agrandie, la fenetre occupe l'ecran et le texte est plus gros.
+    // Ordinateur seulement : sur telephone la fenetre occupe deja l'ecran, le bouton reste masque.
+    '@media (min-width:769px){html.pwaSobre body #detailCustomModal #btnDetailExpand{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:34px!important;height:34px!important;flex:0 0 34px!important;margin:0 4px 0 auto!important;padding:0!important;border:0!important;background-color:transparent!important;background-repeat:no-repeat!important;background-position:center!important;background-size:20px 20px!important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236a4638%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5%27/%3E%3C/svg%3E\")!important;font-size:0!important;color:transparent!important;cursor:pointer!important;}}',
+    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded #btnDetailExpand{background-image:url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236a4638%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5%27/%3E%3C/svg%3E\")!important;}',
+    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded{width:min(1180px,96vw)!important;max-width:none!important;height:94vh!important;max-height:94vh!important;box-sizing:border-box!important;padding:28px 36px!important;font-size:17px!important;}',
+    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded .detail-title{font-size:26px!important;line-height:1.25!important;}',
+    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded .detail-category{font-size:15px!important;}',
+    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded .detail-section-title{font-size:16px!important;}',
+    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded .detail-section-content,' + 'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded .detail-section-content *{font-size:19px!important;line-height:1.6!important;}',
 
     // --- icones au trait (posees par le script ci-dessous)
     R + '.pwaSobreIco{width:18px!important;height:18px!important;display:block!important;stroke:currentColor!important;fill:none!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;pointer-events:none!important;}',
