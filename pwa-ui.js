@@ -13316,6 +13316,8 @@
     // Recherche : le champ part du bord du bloc, pour que l'etiquette de commune tienne dedans
     R + '#searchInputWrapper{padding-left:0!important;padding-right:0!important;}',
     R + '#searchInputWrapper #searchInput{margin-left:0!important;margin-right:0!important;width:100%!important;box-sizing:border-box!important;}',
+    // sans etiquette de commune, le texte garde une marge ; avec, la carte fixe elle-meme le retrait
+    R + '#communeFilterBadge[style*="display:none"]~#searchInput,' + R + '#communeFilterBadge[style*="display: none"]~#searchInput{padding-left:12px!important;}',
     R + '#tabSelection>#multiSelectBar{order:2!important;}',
     R + '#tabSelection>#savedSelectionsBar{order:3!important;}',
     R + '#tabSelection>#selectionSearchBar{order:4!important;}',
@@ -13575,6 +13577,39 @@
             if (lxIn && nTer) { var ph = 'Rechercher parmi ' + nTer + ' termes...'; if (lxIn.placeholder !== ph) lxIn.placeholder = ph; }
             var lxTabs = sc.querySelectorAll('#lexiqueTabs .lex-tab');
             if (lxTabs.length > 1 && nCtb) { var tl = 'Contribuer (' + nCtb + ')'; if (lxTabs[1].textContent !== tl) lxTabs[1].textContent = tl; }
+            // onglet Selection : meme symbole apres le nom. Le type vient des donnees de la selection
+            // (toponyme = parcelle ; element personnalise = point, ligne ou surface selon sa geometrie).
+            var selRows = sc.querySelectorAll('#selectionList .selection-item');
+            if (selRows.length) {
+                var selIt = (typeof window.selectedItems !== 'undefined' && window.selectedItems) || [];
+                var cfd = null; try { cfd = (typeof customFeaturesData !== 'undefined') ? customFeaturesData : null; } catch (eCf) { cfd = null; }
+                var pris = {};
+                for (var sr = 0; sr < selRows.length; sr++) {
+                    var nomS = selRows[sr].querySelector('.selection-item-name'), rcS = selRows[sr].querySelector('.result-color');
+                    var coulS = rcS ? rcS.style.backgroundColor : '';
+                    if (!nomS || !coulS) continue;
+                    var typeS = 'pg', titreS = nomS.getAttribute('title') || '';
+                    for (var si = 0; si < selIt.length; si++) {
+                        var it = selIt[si];
+                        if (pris[si] || !it || (it.nom + ' (' + it.commune + ')') !== titreS) continue;
+                        pris[si] = true;
+                        if (it.isCustomFeature) {
+                            typeS = it.polygon ? 'pg' : 'pt';
+                            if (cfd && it.polygon) {
+                                for (var ci = 0; ci < cfd.length; ci++) {
+                                    if (cfd[ci] && cfd[ci].id === it.customFeatureId) { if (cfd[ci].geometry && cfd[ci].geometry.type === 'LineString') typeS = 'ln'; break; }
+                                }
+                            }
+                        }
+                        break;
+                    }
+                    var cleS = typeS + '|' + coulS, syS = nomS.querySelector('.pwaSobreSym');
+                    if (syS && syS.getAttribute('data-c') === cleS) continue;
+                    if (!syS) { syS = document.createElement('span'); syS.className = 'pwaSobreSym'; nomS.appendChild(syS); }
+                    syS.setAttribute('data-c', cleS);
+                    syS.innerHTML = symbole(typeS, coulS);
+                }
+            }
             // projets rattaches a la carte : liste d'origine de la carte + projets associes depuis
             // (crees sur cette carte ou rattaches par l'administration), sans doublon
             var rat = projetsRattaches();
