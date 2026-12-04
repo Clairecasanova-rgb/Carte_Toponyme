@@ -13423,22 +13423,11 @@
     // remet a auto pour reprendre la main, sauf la ou ces regles n'existent pas (Firefox).
     R4 + '*,' + 'html.pwaSobre body #modernDetailPanel,' + 'html.pwaSobre body #modernDetailPanel *{scrollbar-width:auto!important;scrollbar-color:auto!important;}',
     R4 + '*::-webkit-scrollbar,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar,' + 'html.pwaSobre body #modernDetailPanel::-webkit-scrollbar{width:8px!important;height:8px!important;background:transparent!important;}',
-    R4 + '*::-webkit-scrollbar-track,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar-track{background:transparent!important;border:0!important;box-shadow:none!important;}',
-    R4 + '*::-webkit-scrollbar-thumb,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar-thumb{background:#8a7f76!important;border-radius:4px!important;border:0!important;}',
-    R4 + '*::-webkit-scrollbar-button,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar-button{display:none!important;width:0!important;height:0!important;}',
+    R4 + '*::-webkit-scrollbar-track,' + 'html.pwaSobre body #modernDetailPanel::-webkit-scrollbar-track,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar-track{background:transparent!important;border:0!important;box-shadow:none!important;}',
+    R4 + '*::-webkit-scrollbar-thumb,' + 'html.pwaSobre body #modernDetailPanel::-webkit-scrollbar-thumb,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar-thumb{background:#8a7f76!important;border-radius:4px!important;border:0!important;}',
+    R4 + '*::-webkit-scrollbar-button,' + 'html.pwaSobre body #modernDetailPanel::-webkit-scrollbar-button,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar-button{display:none!important;width:0!important;height:0!important;}',
     '@supports not selector(::-webkit-scrollbar){' + R4 + '*,' + 'html.pwaSobre body #modernDetailPanel *{scrollbar-width:thin!important;scrollbar-color:#8a7f76 transparent!important;}}',
     R4 + '#panelTabs{scrollbar-width:none!important;}',
-
-    // --- fenetre de description d'un element : bouton plein ecran (le bouton existe dans la carte
-    // mais n'etait jamais affiche). Agrandie, la fenetre occupe l'ecran et le texte est plus gros.
-    // Ordinateur seulement : sur telephone la fenetre occupe deja l'ecran, le bouton reste masque.
-    '@media (min-width:769px){html.pwaSobre body #detailCustomModal #btnDetailExpand{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:34px!important;height:34px!important;flex:0 0 34px!important;margin:0 4px 0 auto!important;padding:0!important;border:0!important;background-color:transparent!important;background-repeat:no-repeat!important;background-position:center!important;background-size:20px 20px!important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236a4638%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5%27/%3E%3C/svg%3E\")!important;font-size:0!important;color:transparent!important;cursor:pointer!important;}}',
-    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded #btnDetailExpand{background-image:url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236a4638%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5%27/%3E%3C/svg%3E\")!important;}',
-    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded{width:min(1180px,96vw)!important;max-width:none!important;height:94vh!important;max-height:94vh!important;box-sizing:border-box!important;padding:28px 36px!important;font-size:17px!important;}',
-    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded .detail-title{font-size:26px!important;line-height:1.25!important;}',
-    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded .detail-category{font-size:15px!important;}',
-    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded .detail-section-title{font-size:16px!important;}',
-    'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded .detail-section-content,' + 'html.pwaSobre body #detailCustomModal #detailCustomModalContent.detail-expanded .detail-section-content *{font-size:19px!important;line-height:1.6!important;}',
 
     // --- icones au trait (posees par le script ci-dessous)
     R + '.pwaSobreIco{width:18px!important;height:18px!important;display:block!important;stroke:currentColor!important;fill:none!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;pointer-events:none!important;}',
@@ -13718,27 +13707,146 @@
 // pwaGardeResultats - la liste des resultats de recherche (toponymes d'une
 // commune, recherche par nom) ne se vide plus quand on clique sur la carte.
 // La carte la vidait a tout clic hors du panneau (heritage de l'ancienne
-// liste deroulante). On met les lignes a l'abri pendant ce clic, puis on
-// les remet telles quelles, avec leur position de defilement.
+// liste deroulante). Pendant ce clic, on rend sans effet le vidage de la
+// liste : rien n'est retire de l'ecran, donc rien ne clignote.
 // =====================================================================
 (function pwaGardeResultats() {
     if (window._pwaGardeResultats) return;
     window._pwaGardeResultats = true;
+    var desc = null;
+    try { desc = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'); } catch (e0) { desc = null; }
     document.addEventListener('click', function (e) {
         var sc = document.getElementById('searchContainer');
         var res = document.getElementById('searchResults');
         if (!sc || !res || !res.firstChild || sc.contains(e.target)) return;
-        var tab = document.getElementById('tabSearch');
-        var hautRes = res.scrollTop, hautTab = tab ? tab.scrollTop : 0;
-        var abri = document.createDocumentFragment();
-        while (res.firstChild) abri.appendChild(res.firstChild);
-        setTimeout(function () {
-            // si la carte a entre-temps affiche autre chose, on ne l'ecrase pas
-            if (!res.firstChild) {
-                res.appendChild(abri);
-                res.scrollTop = hautRes;
-                if (tab) tab.scrollTop = hautTab;
-            }
-        }, 0);
+        if (!desc || !desc.set || !desc.get || res._pwaGarde) return;
+        // le temps de ce clic, vider la liste (innerHTML = '') est sans effet ; tout autre contenu passe
+        res._pwaGarde = true;
+        try {
+            Object.defineProperty(res, 'innerHTML', {
+                configurable: true,
+                get: function () { return desc.get.call(this); },
+                set: function (v) { if (v !== '') desc.set.call(this, v); }
+            });
+        } catch (e1) { res._pwaGarde = false; return; }
+        setTimeout(function () { try { delete res.innerHTML; } catch (e2) {} res._pwaGarde = false; }, 0);
     }, true);
+})();
+
+// =====================================================================
+// pwaLectureDescription - dans la fiche de droite, un bouton pose sur la
+// description d'un element ouvre la fenetre de resume de la carte (celle
+// qui existe deja : titre, categorie, description, coordonnees...), telle
+// quelle, a sa taille habituelle. Cette fenetre porte son propre bouton
+// plein ecran pour l'agrandir. Ordinateur seulement.
+// =====================================================================
+(function pwaLectureDescription() {
+    if (window._pwaLectureDescription) return;
+    window._pwaLectureDescription = true;
+    var grand = window.matchMedia ? window.matchMedia('(min-width: 769px)') : null;
+    var COINS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+    var G = 'html body #detailCustomModal #detailCustomModalContent.detail-expanded';
+    var AGR = "url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236a4638%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5%27/%3E%3C/svg%3E\")";
+    var RED = "url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236a4638%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5%27/%3E%3C/svg%3E\")";
+
+    function style() {
+        if (document.getElementById('pwaLectureStyle')) return;
+        var st = document.createElement('style');
+        st.id = 'pwaLectureStyle';
+        st.textContent =
+            '#modernDetailPanel .pwaLectureHote{position:relative!important;padding-right:34px!important;}' +
+            '#modernDetailPanel .pwaLectureBtn{position:absolute;top:4px;right:4px;width:26px;height:26px;padding:0;display:flex;align-items:center;justify-content:center;background:none;border:1px solid #cfd4d2;border-radius:2px;color:#8a7f76;cursor:pointer;}' +
+            '#modernDetailPanel .pwaLectureBtn:hover{color:#262330;border-color:#8a7f76;}' +
+            '@media (max-width:768px){#modernDetailPanel .pwaLectureBtn{display:none!important;}#modernDetailPanel .pwaLectureHote{padding-right:8px!important;}}' +
+            // la fenetre de resume, en grand : memes rubriques, memes couleurs, seulement plus large et plus lisible ;
+            // elle passe devant la fiche, qui sinon en masquerait le bord droit
+            'html body #detailCustomModal.pwaResumeDevant{z-index:100300!important;}' +
+            // l'arriere-plan de la fenetre de resume n'est plus floute (il reste legerement assombri)
+            'html body #detailCustomModal#detailCustomModal#detailCustomModal,html body #detailCustomModal#detailCustomModal#detailCustomModal.active{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}' +
+            // le bouton plein ecran de la fenetre de resume (present dans la carte, jamais affiche jusqu'ici)
+            '@media (min-width:769px){html body #detailCustomModal #btnDetailExpand{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:34px!important;height:34px!important;flex:0 0 34px!important;margin:0 4px 0 auto!important;padding:0!important;border:0!important;background-color:transparent!important;background-repeat:no-repeat!important;background-position:center!important;background-size:20px 20px!important;background-image:' + AGR + '!important;font-size:0!important;color:transparent!important;cursor:pointer!important;}}' +
+            G + ' #btnDetailExpand{background-image:' + RED + '!important;}' +
+            G + '{width:min(1180px,96vw)!important;max-width:none!important;height:94vh!important;max-height:94vh!important;box-sizing:border-box!important;padding:28px 36px!important;}' +
+            G + ' .detail-title{font-size:26px!important;line-height:1.25!important;}' +
+            G + ' .detail-category{font-size:15px!important;}' +
+            G + ' .detail-section-title{font-size:16px!important;}' +
+            G + ' .detail-section-content,' + G + ' .detail-section-content *{font-size:19px!important;line-height:1.6!important;}' +
+            G + '::-webkit-scrollbar{width:8px;background:transparent;}' + G + '::-webkit-scrollbar-track{background:transparent;}' +
+            G + '::-webkit-scrollbar-thumb{background:#8a7f76;border-radius:4px;}' + G + '::-webkit-scrollbar-button{display:none;width:0;height:0;}';
+        document.head.appendChild(st);
+    }
+
+    function serre(t) { return (t || '').replace(/\s+/g, ' ').trim(); }
+
+    // L'element affiche dans la fiche : retrouve par son nom, puis par le debut de sa description.
+    function elementDeLaFiche(bloc) {
+        var d = null;
+        try { d = (typeof customFeaturesData !== 'undefined') ? customFeaturesData : null; } catch (e) { d = null; }
+        if (!d) return null;
+        var pan = document.getElementById('modernDetailPanel');
+        var tEl = pan ? pan.querySelector('.detail-header .detail-title') : null;
+        var nom = serre(tEl ? tEl.textContent : '');
+        var copie = bloc.cloneNode(true);
+        var bt = copie.querySelector('.pwaLectureBtn'); if (bt) bt.remove();
+        var debut = serre(copie.textContent).slice(0, 60);
+        var memeNom = d.filter(function (f) { return f && serre(f.name) === nom; });
+        if (memeNom.length === 1) return memeNom[0];
+        var cand = (memeNom.length ? memeNom : d).filter(function (f) { return f && serre(f.description).slice(0, 60) === debut; });
+        return cand.length ? cand[0] : (memeNom[0] || null);
+    }
+
+    function ouvrir(bloc) {
+        var f = elementDeLaFiche(bloc);
+        if (!f || typeof window.openDetailModal !== 'function') return;
+        window.openDetailModal(f.id);
+        var c = document.getElementById('detailCustomModalContent');
+        var mo = document.getElementById('detailCustomModal');
+        if (c) c.scrollTop = 0;
+        if (mo) mo.classList.add('pwaResumeDevant');
+    }
+
+    function poser() {
+        var pan = document.getElementById('modernDetailPanel');
+        if (!pan) return;
+        if (grand && !grand.matches) return;
+        // la description d'un element : le bloc a filet de couleur, sous la grille des champs
+        var blocs = pan.querySelectorAll('.detail-body .detail-section > div[style*="border-left"]');
+        for (var i = 0; i < blocs.length; i++) {
+            var bl = blocs[i];
+            if (bl.querySelector('.pwaLectureBtn') || (bl.textContent || '').trim().length < 80) continue;
+            bl.classList.add('pwaLectureHote');
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'pwaLectureBtn';
+            b.title = 'Ouvrir le r\u00E9sum\u00E9'; b.setAttribute('aria-label', 'Ouvrir le r\u00E9sum\u00E9');
+            b.innerHTML = COINS;
+            (function (cible) { b.addEventListener('click', function (e) { e.stopPropagation(); ouvrir(cible); }); })(bl);
+            bl.appendChild(b);
+        }
+    }
+
+    function demarre() {
+        var pan = document.getElementById('modernDetailPanel');
+        var mod = document.getElementById('detailCustomModal');
+        if (!pan || !mod) { setTimeout(demarre, 800); return; }
+        style();
+        poser();
+        var prevu = null;
+        try {
+            new MutationObserver(function () { if (prevu) return; prevu = setTimeout(function () { prevu = null; poser(); }, 80); })
+                .observe(pan, { childList: true, subtree: true });
+            // agrandie, la fenetre passe devant la fiche ; fermee, elle reprend son rang (et sa taille : la carte s'en charge)
+            var cont = document.getElementById('detailCustomModalContent');
+            if (cont) new MutationObserver(function () { mod.classList.toggle('pwaResumeDevant', cont.classList.contains('detail-expanded') && mod.classList.contains('active')); })
+                .observe(cont, { attributes: true, attributeFilter: ['class'] });
+            new MutationObserver(function () {
+                // garde indispensable : retirer une classe absente reecrit quand meme l'attribut et
+                // relancerait cet observateur sans fin
+                if (!mod.classList.contains('active') && mod.classList.contains('pwaResumeDevant')) {
+                    mod.classList.remove('pwaResumeDevant');
+                }
+            }).observe(mod, { attributes: true, attributeFilter: ['class'] });
+        } catch (e) {}
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(demarre, 900); });
+    else setTimeout(demarre, 900);
 })();
