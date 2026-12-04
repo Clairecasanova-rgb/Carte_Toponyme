@@ -13248,7 +13248,10 @@
     R + '#drawPanelTabs .tab-icon,' + R + '#panelTabs .tab-label{display:none!important;}',
     R + '#panelTabs .tab-icon{display:inline-flex!important;align-items:center!important;font-size:0!important;line-height:0!important;color:inherit!important;}',
     R + '#panelTabs .tab-icon svg{width:21px!important;height:21px!important;stroke:currentColor!important;fill:none!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;}',
-    R + '#panelTabs .panel-tab{padding:0 12px!important;}',
+    R + '#panelTabs .panel-tab{padding:0 8px!important;flex:1 1 auto!important;justify-content:center!important;}',
+    R + '#panelTabs{overflow:hidden!important;}',
+    R + '#panelTabs .tab-badge{margin-left:3px!important;}',
+    R + '#panelHeaderActions button{padding:0 8px!important;min-width:0!important;}',
     R + '#drawPanelTabs .tab-label{display:inline!important;font:inherit!important;color:inherit!important;}',
     R + '.tab-badge{position:static!important;display:none!important;background:none!important;color:' + MUT + '!important;font:400 12px/1 var(--sans,Segoe UI,sans-serif)!important;padding:0!important;margin:0 0 0 5px!important;min-width:0!important;height:auto!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important;}',
     R + '.tab-badge.visible{display:inline!important;}',
@@ -13280,7 +13283,6 @@
     R + 'select:focus,' + R + 'input:focus,' + R + 'textarea:focus{border-color:' + ACC + '!important;}',
     // toutes les listes deroulantes portent la meme fleche, bien visible
     R + 'select{-webkit-appearance:none!important;appearance:none!important;background-image:url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%232b2622%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 9l6 6 6-6%27/%3E%3C/svg%3E\")!important;background-repeat:no-repeat!important;background-position:right 8px center!important;background-size:15px 15px!important;padding-right:30px!important;}',
-    R + '#searchInput{padding-left:10px!important;}',
     R + '#exportSection #modifCommuneSelect{padding-left:6px!important;padding-right:24px!important;background-position:right 5px center!important;}',
     R + '#exportSection #modifSearchInput{padding-left:6px!important;padding-right:4px!important;}',
     R + '#exportSection #modifCommuneBar{gap:4px!important;}',
@@ -13307,7 +13309,31 @@
     R + '.btn-projet,' + R + '.btn-draw-action.primary,' + R + '#btnCopyToProject{border-radius:2px!important;box-shadow:none!important;}',
 
     // --- onglet Selection : boutons en toutes lettres (libelles poses par le script)
-    R + '.quick-btn,' + R + '.sel-btn{width:auto!important;height:auto!important;min-width:0!important;padding:7px 6px!important;font:400 12.5px/1.2 var(--sans,Segoe UI,sans-serif)!important;white-space:nowrap!important;}',
+    R + '.quick-btn,' + R + '.sel-btn{width:auto!important;height:auto!important;min-width:0!important;padding:7px 5px!important;font:400 12px/1.2 var(--sans,Segoe UI,sans-serif)!important;white-space:nowrap!important;}',
+    R + '#selectionQuickActions .quick-btn{flex:1 1 auto!important;}',
+    // ordre de l'onglet : actions, selections sauvegardees, recherche, puis le compteur juste au-dessus de la liste
+    R + '#tabSelection>#selectionToolbar{order:1!important;}',
+    // Recherche : le champ part du bord du bloc, pour que l'etiquette de commune tienne dedans
+    R + '#searchInputWrapper{padding-left:0!important;padding-right:0!important;}',
+    R + '#searchInputWrapper #searchInput{margin-left:0!important;margin-right:0!important;width:100%!important;box-sizing:border-box!important;}',
+    R + '#tabSelection>#multiSelectBar{order:2!important;}',
+    R + '#tabSelection>#savedSelectionsBar{order:3!important;}',
+    R + '#tabSelection>#selectionSearchBar{order:4!important;}',
+    R + '#tabSelection>#selectionStatsLite{order:5!important;text-align:left!important;justify-content:flex-start!important;padding:10px 0 4px!important;margin:0!important;border-bottom:1px solid ' + BORD + '!important;}',
+    R + '#tabSelection>#selectionList{order:6!important;}',
+    R + '#tabSelection>#isolateIndicator{order:7!important;}',
+    R + '#tabSelection>#selectionExport{order:8!important;display:flex!important;flex-wrap:wrap!important;gap:6px!important;position:static!important;background:none!important;padding:12px 0 8px!important;margin:0!important;box-shadow:none!important;border-top:0!important;}',
+    R + '#selectionExport .export-row{display:contents!important;}',
+    R + '#selectionExport .btn-export-full{flex:1 1 20%!important;min-width:0!important;height:36px!important;padding:0 4px!important;margin:0!important;font-size:12px!important;white-space:nowrap!important;}',
+    R + '#selectionExport #btnCopyToProject{flex:1 1 100%!important;}',
+    // multi-selection de la liste des elements : une simple ligne, boutons au gabarit commun
+    R + '#cfMultiSelectBar{background:none!important;border:0!important;border-bottom:1px solid ' + HAIR + '!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:8px 0!important;align-items:center!important;justify-content:space-between!important;}',
+    R + '#cfMultiSelectBar .cf-multi-actions{display:flex!important;align-items:center!important;gap:6px!important;border:0!important;}',
+    R + '#cfMultiSelectBar .cf-multi-btn,' + R + '#cfMultiSelectBar input[type="color"]{height:32px!important;box-sizing:border-box!important;margin:0!important;background:none!important;border:1px solid ' + BORD + '!important;border-radius:2px!important;color:' + INK + '!important;font:400 12px/1 var(--sans,Segoe UI,sans-serif)!important;}',
+    R + '#cfMultiSelectBar .cf-multi-btn{padding:0 10px!important;}',
+    R + '#cfMultiSelectBar .cf-multi-btn span{color:inherit!important;font:inherit!important;background:none!important;}',
+    R + '#cfMultiSelectBar input[type="color"]{width:32px!important;padding:3px!important;background:#fff!important;}',
+    R + '#cfMultiSelectBar .cf-multi-btn.delete{color:#a3271c!important;}',
     R + '#selectionToolbar,' + R + '#savedSelectionsBar{flex-wrap:wrap!important;gap:8px!important;}',
     R + '#selectionQuickActions{flex:1 1 100%!important;width:100%!important;flex-wrap:wrap!important;gap:4px!important;justify-content:flex-start!important;margin:0!important;}',
     // le compteur est deja ecrit sur la ligne au-dessus : la place va aux boutons
@@ -13421,7 +13447,7 @@
         '◎': 'anneau2', '⊙': 'anneauPoint', '◉': 'anneauPlein', '○': 'anneau'
     };
     var LIBELLES = {
-        btnZoomAll: 'Voir tout', btnPointsOnly: 'Points seuls', btnIsolate: 'Isoler', btnExitIsolate: 'Tout afficher',
+        btnZoomAll: 'Voir tout', btnPointsOnly: 'Points', btnIsolate: 'Isoler', btnExitIsolate: 'Tout afficher',
         btnMultiSelect: 'Multi-s\u00E9lection', btnClearAll: 'Effacer',
         btnUpdateSelection: 'Mettre \u00E0 jour', btnSaveSelection: 'Nouvelle', btnDeleteSelection: 'Supprimer'
     };
@@ -13607,10 +13633,7 @@
             document.head.appendChild(st);
         }
         document.documentElement.classList.add('pwaSobre');
-        sc.addEventListener('click', function (e) {
-            var t = e.target && e.target.closest ? e.target.closest('#panelTabs .panel-tab') : null;
-            if (t && t.scrollIntoView) { try { t.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); } catch (_e) {} }
-        }, true);
+        var pt0 = document.getElementById('panelTabs'); if (pt0) pt0.scrollLeft = 0;
         passe();
         try {
             new MutationObserver(planifie).observe(sc, { childList: true, subtree: true, characterData: true });
