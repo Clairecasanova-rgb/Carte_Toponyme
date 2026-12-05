@@ -13433,8 +13433,9 @@
     // --- ORDINATEUR (panneau lateral) : le nom de l'onglet ouvert s'ecrit a cote de son icone, et les
     // sous-onglets Nouveau / Liste sont deux mots, l'ouvert souligne. Le telephone garde ses gelules.
     '@media (min-width:769px){' +
-        R4 + '#panelTabs .panel-tab{flex:0 1 auto!important;padding:0 9px!important;}' +
-        R4 + '#panelTabs .panel-tab.active .tab-label{display:inline!important;margin-left:7px!important;font:600 13px/1 var(--sans,Segoe UI,sans-serif)!important;color:' + INK + '!important;}' +
+        R4 + '#panelTabs .panel-tab{flex:0 1 auto!important;padding:0 6px!important;}' +
+        R4 + '#panelTabs .tab-badge{margin-left:2px!important;}' +
+        R4 + '#panelTabs .panel-tab.active .tab-label{display:inline!important;margin-left:5px!important;font:600 13px/1 var(--sans,Segoe UI,sans-serif)!important;color:' + INK + '!important;}' +
         R4 + '#drawPanelTabs{gap:18px!important;padding:6px 14px 0!important;border-bottom:1px solid ' + HAIR + '!important;}' +
         R4 + '#drawPanelTabs .draw-tab{height:36px!important;padding:0!important;border-radius:0!important;background:none!important;color:#8a7f76!important;font-weight:400!important;}' +
         R4 + '#drawPanelTabs .draw-tab.active{background:none!important;color:' + INK + '!important;font-weight:600!important;box-shadow:inset 0 -2px 0 ' + INK + '!important;}' +
