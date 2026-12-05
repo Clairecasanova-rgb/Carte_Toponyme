@@ -13492,6 +13492,7 @@
         if (type === 'ln') return '<svg viewBox="0 0 20 20"><path d="M2.5 14.5 8 8l4 4 5.5-7.5" fill="none" stroke="' + c + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         return '<svg viewBox="0 0 20 20"><path d="M3.5 6 11 3l6 5-2.5 8.5H5.5z" fill="' + c + '" fill-opacity=".25" stroke="' + c + '" stroke-width="2" stroke-linejoin="round"/></svg>';
     }
+    window._pwaSymbole = symbole;
     var GLYPHES = {
         '+': 'plus', '✎': 'crayon', '➤': 'chevron', '✕': 'croix', 'X': 'croix', '×': 'croix',
         '↻': 'tourne', '⟳': 'tourne', '☑': 'coche', '⛶': 'cadre',
@@ -13800,6 +13801,9 @@
     var grand = window.matchMedia ? window.matchMedia('(min-width: 769px)') : null;
     var COINS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
     var G = 'html body #detailCustomModal #detailCustomModalContent.detail-expanded';
+    var FF = 'html.pwaSobre body #modernDetailPanel#modernDetailPanel#modernDetailPanel ';
+    var MM = 'html.pwaSobre body #detailCustomModal#detailCustomModal#detailCustomModal ';
+    var FT = FF + '.detail-section-title,' + MM + '.detail-section-title';
     var AGR = "url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236a4638%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5%27/%3E%3C/svg%3E\")";
     var RED = "url(\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236a4638%27 stroke-width=%271.8%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5%27/%3E%3C/svg%3E\")";
 
@@ -13825,9 +13829,52 @@
             G + ' .detail-category{font-size:15px!important;}' +
             G + ' .detail-section-title{font-size:16px!important;}' +
             G + ' .detail-section-content,' + G + ' .detail-section-content *{font-size:19px!important;line-height:1.6!important;}' +
+            // fiche et resume sans liseré : titres de section noirs soulignes d'un filet, categorie en texte gris,
+            // description de la fiche sous son propre titre, texte noir sans fond, symbole de la carte apres le nom
+            FT + '{border-left:0!important;padding-left:0!important;margin-left:0!important;background:none!important;color:#262330!important;font-weight:600!important;border-bottom:1px solid #e0e4e3!important;padding-bottom:5px!important;}' +
+            MM + '.detail-category{background:none!important;border:0!important;border-radius:0!important;padding:0!important;color:#8a7f76!important;font-weight:400!important;}' +
+            FF + '.detail-body .detail-section>div[style*="border-left"]{border-left:0!important;background:none!important;border-radius:0!important;padding:0!important;margin-top:0!important;font-size:14px!important;line-height:1.5!important;color:#262330!important;}' +
+            '@media (min-width:769px){' + FF + '.detail-body .detail-section>div.pwaLectureHote{padding-right:34px!important;}}' +
+            FF + '.pwaDescChamp{margin:18px 0 8px 0!important;}' +
+            FF + '.hypotheses-header{border-left:0!important;padding-left:0!important;color:#262330!important;}' +
+            FF + '.pwaSobreSym,' + MM + '.pwaSobreSym{display:inline-block!important;vertical-align:-2px!important;margin-left:8px!important;line-height:0!important;}' +
+            FF + '.pwaSobreSym svg,' + MM + '.pwaSobreSym svg{display:block!important;width:16px!important;height:16px!important;}' +
+            MM + '#detailCustomModalContent.detail-expanded .pwaSobreSym svg{width:21px!important;height:21px!important;}' +
             G + '::-webkit-scrollbar{width:8px;background:transparent;}' + G + '::-webkit-scrollbar-track{background:transparent;}' +
             G + '::-webkit-scrollbar-thumb{background:#8a7f76;border-radius:4px;}' + G + '::-webkit-scrollbar-button{display:none;width:0;height:0;}';
         document.head.appendChild(st);
+    }
+
+    // Le symbole de la carte (epingle, trait, contour) a la couleur de l'element, apres son nom.
+    function marque(hote, type, coul) {
+        if (!hote) return;
+        var sy = hote.querySelector('.pwaSobreSym');
+        if (!type || !coul || !window._pwaSymbole) { if (sy) sy.remove(); return; }
+        var cle = type + '|' + coul;
+        if (sy && sy.getAttribute('data-c') === cle) return;
+        if (!sy) { sy = document.createElement('span'); sy.className = 'pwaSobreSym'; sy.setAttribute('aria-hidden', 'true'); hote.appendChild(sy); }
+        sy.setAttribute('data-c', cle);
+        sy.innerHTML = window._pwaSymbole(type, coul);
+    }
+    function typeGeo(t) { return /point/i.test(t || '') ? 'pt' : (/lign|line/i.test(t || '') ? 'ln' : 'pg'); }
+    function symboleFiche() {
+        var pan = document.getElementById('modernDetailPanel');
+        var titre = document.getElementById('modernDetailTitle');
+        if (!pan || !titre) return;
+        // un element personnalise porte un champ "Type" dont la valeur est a sa couleur
+        var champs = pan.querySelectorAll('.detail-body .detail-field'), type = '', coul = '';
+        for (var i = 0; i < champs.length; i++) {
+            var lb = champs[i].querySelector('label'), v = champs[i].querySelector('.value');
+            if (lb && v && serre(lb.textContent) === 'Type' && v.style && v.style.color) { type = typeGeo(v.textContent); coul = v.style.color; break; }
+        }
+        marque(titre, type, coul);
+    }
+    function symboleResume() {
+        var titre = document.getElementById('detailTitle'), f = null;
+        try { f = (typeof currentDetailFeature !== 'undefined') ? currentDetailFeature : null; } catch (e) { f = null; }
+        if (!titre) return;
+        if (!f || serre(f.name) !== serre(titre.textContent)) { marque(titre, '', ''); return; }
+        marque(titre, typeGeo(f.geometry && f.geometry.type), f.color || '#4CAF50');
     }
 
     function serre(t) { return (t || '').replace(/\s+/g, ' ').trim(); }
@@ -13862,6 +13909,15 @@
     function poser() {
         var pan = document.getElementById('modernDetailPanel');
         if (!pan) return;
+        // la description recoit un titre de section, comme dans la fenetre de resume
+        var descs = pan.querySelectorAll('.detail-body .detail-section > div[style*="border-left"]');
+        for (var k = 0; k < descs.length; k++) {
+            var av = descs[k].previousElementSibling;
+            if (av && av.classList.contains('pwaDescChamp')) continue;
+            var ch = document.createElement('div'); ch.className = 'detail-section-title pwaDescChamp'; ch.textContent = 'Description';
+            descs[k].parentNode.insertBefore(ch, descs[k]);
+        }
+        symboleFiche();
         if (grand && !grand.matches) return;
         // la description d'un element : le bloc a filet de couleur, sous la grille des champs
         var blocs = pan.querySelectorAll('.detail-body .detail-section > div[style*="border-left"]');
@@ -13884,12 +13940,16 @@
         if (!pan || !mod) { setTimeout(demarre, 800); return; }
         style();
         poser();
+        symboleResume();
         var prevu = null;
         try {
             new MutationObserver(function () { if (prevu) return; prevu = setTimeout(function () { prevu = null; poser(); }, 80); })
                 .observe(pan, { childList: true, subtree: true });
             // agrandie, la fenetre passe devant la fiche ; fermee, elle reprend son rang (et sa taille : la carte s'en charge)
             var cont = document.getElementById('detailCustomModalContent');
+            var prevuR = null;
+            if (cont) new MutationObserver(function () { if (prevuR) return; prevuR = setTimeout(function () { prevuR = null; symboleResume(); }, 60); })
+                .observe(cont, { childList: true, subtree: true });
             if (cont) new MutationObserver(function () { mod.classList.toggle('pwaResumeDevant', cont.classList.contains('detail-expanded') && mod.classList.contains('active')); })
                 .observe(cont, { attributes: true, attributeFilter: ['class'] });
             new MutationObserver(function () {
