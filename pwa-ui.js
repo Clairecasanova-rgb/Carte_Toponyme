@@ -13850,3 +13850,117 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(demarre, 900); });
     else setTimeout(demarre, 900);
 })();
+
+// =====================================================================
+// pwaMasquesParCarte - desactiver une fonction sur une carte precise, sans
+// toucher aux autres. Le reglage se fait dans l'administration (fenetre
+// "Defauts" de la carte, rubrique "Fonctions desactivees") : il est
+// enregistre dans cartes.default_state.fonctions_off et lu ici au
+// chargement. Le bouton est masque et la fonction derriere neutralisee.
+// Le dernier reglage lu est garde sur l'appareil : il s'applique des
+// l'ouverture suivante, meme hors ligne.
+// Limite : c'est un retrait cote navigateur, pas une interdiction.
+// La liste ci-dessous doit rester la meme que FONCTIONS_CARTE dans la
+// page d'administration (cles identiques).
+// =====================================================================
+(function pwaMasquesParCarte() {
+    if (window._pwaMasquesParCarte) return;
+    window._pwaMasquesParCarte = true;
+
+    // fonction -> elements a masquer, fonctions a neutraliser
+    var ELEMENTS = {
+        rapport:          { masque: ['#btnExportSelRapport'], fonctions: ['exportSelectionRapport'] },
+        export_complet:   { masque: ['#btnExportSelComplet'], fonctions: ['exportSelectionComplet'] },
+        export_selection: { masque: ['#btnExportSelGeo', '#btnExportSelJson'], fonctions: ['exportSelectionGeoJson', 'exportSelectionJson'] },
+        copie_projet:     { masque: ['#btnCopyToProject'], fonctions: [] },
+        export_modifs:    { masque: ['#btnExport', '#btnExportShp'], fonctions: ['exportCorrections', 'exportGeoJSON'] },
+        import_modifs:    { masque: ['#btnImport'], fonctions: [] },
+        gpx:              { masque: ['#searchContainer .pwaGpx'], fonctions: [] },
+        lexique:          { masque: ['#searchContainer .panel-tab[data-modern-tab="tabLexique"]', '#lexiqueFloatBtn'], fonctions: [] },
+        creation_projet:  { masque: ['#tabProjet .projet-section:has(#newProjetNom2)'], fonctions: ['creerNouveauProjet2'] },
+        diffusion:        { masque: ['#tabProjet .projet-section:has(#diffuserQrBtn)'], fonctions: [] }
+    };
+
+    // Reglage de depart, applique tant que l'administration n'a rien enregistre pour la carte
+    // (meme table que DEFAUTS_FONCTIONS_OFF dans la page d'administration).
+    var DEPART = { '2b273.html': ['rapport', 'export_complet'] };
+    var fichier = '';
+    try { fichier = decodeURIComponent(location.pathname.split('/').pop() || '').toLowerCase(); } catch (e0) { fichier = ''; }
+    var depart = DEPART[fichier] || [];
+    var CLE = 'pwaFonctionsOff_' + (location.pathname || '');
+    var actifs = [];        // cles en vigueur
+    var originaux = {};     // fonctions d'origine, pour pouvoir les rendre si le reglage est leve
+
+    function style() {
+        var st = document.getElementById('pwaMasquesStyle');
+        if (!st) {
+            st = document.createElement('style');
+            st.id = 'pwaMasquesStyle';
+            (document.head || document.documentElement).appendChild(st);
+        }
+        var sels = [];
+        actifs.forEach(function (k) { if (ELEMENTS[k]) sels = sels.concat(ELEMENTS[k].masque); });
+        // prefixe a forte priorite : le masque doit passer devant les regles d'habillage, qui empilent plusieurs id
+        var P = 'html:not(#pwa_a):not(#pwa_b):not(#pwa_c):not(#pwa_d):not(#pwa_e):not(#pwa_f) body ';
+        st.textContent = sels.length ? sels.map(function (x) { return P + x; }).join(',') + '{display:none!important;}' : '';
+        return sels;
+    }
+
+    function neutraliser() {
+        Object.keys(ELEMENTS).forEach(function (k) {
+            var off = actifs.indexOf(k) !== -1;
+            ELEMENTS[k].fonctions.forEach(function (f) {
+                try {
+                    var cur = window[f];
+                    if (off) {
+                        if (typeof cur === 'function' && !cur._pwaNeutre) { originaux[f] = cur; var vide = function () {}; vide._pwaNeutre = true; window[f] = vide; }
+                    } else if (cur && cur._pwaNeutre && originaux[f]) {
+                        window[f] = originaux[f];
+                    }
+                } catch (e) {}
+            });
+        });
+    }
+
+    function appliquer(liste) {
+        actifs = (Array.isArray(liste) ? liste : []).filter(function (k) { return !!ELEMENTS[k]; });
+        style();
+        neutraliser();
+        window._pwaElementsDesactives = actifs.slice();
+    }
+
+    // un bouton masque ne doit rien declencher non plus (clic programme, raccourci)
+    document.addEventListener('click', function (e) {
+        if (!actifs.length) return;
+        var sels = [];
+        actifs.forEach(function (k) { sels = sels.concat(ELEMENTS[k].masque.filter(function (x) { return x.indexOf(':has(') === -1; })); });
+        var t = e.target;
+        try { if (sels.length && t && t.closest && t.closest(sels.join(','))) { e.preventDefault(); e.stopImmediatePropagation(); } } catch (err) {}
+    }, true);
+
+    // 1. tout de suite : le dernier reglage connu sur cet appareil
+    try { var mem = localStorage.getItem(CLE); appliquer(mem === null ? depart : JSON.parse(mem)); } catch (e) { appliquer(depart); }
+
+    // 2. puis le reglage a jour de l'administration (ligne de la carte, retrouvee par son adresse)
+    function lire(essai) {
+        if (!window.SUPABASE_URL || !window.SUPABASE_KEY || !window.fetch) {
+            if ((essai || 0) < 40) setTimeout(function () { lire((essai || 0) + 1); }, 500);
+            return;
+        }
+        var adresse = location.origin + location.pathname;
+        fetch(window.SUPABASE_URL + '/rest/v1/cartes?select=default_state&url_github=eq.' + encodeURIComponent(adresse), {
+            headers: { 'apikey': window.SUPABASE_KEY, 'Authorization': 'Bearer ' + window.SUPABASE_KEY }
+        }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+            if (!rows) return;                       // erreur reseau ou serveur : on garde le reglage memorise
+            var st = (rows[0] && rows[0].default_state) || {};
+            // cle absente = l'administration n'a rien enregistre : reglage de depart ; cle presente, meme vide : elle fait foi
+            var liste = Array.isArray(st.fonctions_off) ? st.fonctions_off : depart;
+            try { localStorage.setItem(CLE, JSON.stringify(liste)); } catch (e) {}
+            appliquer(liste);
+        }).catch(function () {});
+    }
+    lire(0);
+    // la carte definit certaines fonctions tard : on repasse une fois la page chargee
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', neutraliser);
+    window.addEventListener('load', function () { neutraliser(); setTimeout(neutraliser, 3000); });
+})();
