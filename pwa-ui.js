@@ -13434,6 +13434,21 @@
         R4 + '#drawPanelTabs .draw-tab.active .tab-badge{color:#8a7f76!important;}' +
     '}',
 
+    // --- TELEPHONE : la barre d'onglets est en bas du panneau ouvert, sous le pouce ; une marge la separe
+    // des boutons du systeme. La croix et le bouton d'agrandissement restent en haut, dans la bande de la
+    // poignee. Panneau ferme, rien ne change (bouton loupe). L'ordinateur n'est pas concerne.
+    '@media (max-width:768px){' +
+        SC4 + ':not(.collapsed)>#panelHeader{order:99!important;flex:0 0 auto!important;position:static!important;height:auto!important;border-bottom:0!important;border-top:1px solid #9a948a!important;padding:0 0 calc(6px + env(safe-area-inset-bottom, 0px)) 0!important;box-sizing:border-box!important;}' +
+        R4 + '#panelTabs{flex:1 1 100%!important;justify-content:space-around!important;height:54px!important;overflow:visible!important;}' +
+        R4 + '#panelTabs .panel-tab{height:54px!important;overflow:visible!important;}' +
+        // l'encoche passe sur le bord haut de la barre et pointe vers le contenu
+        R4 + '#panelTabs .panel-tab.active::after{bottom:auto!important;top:-1px!important;transform:translateY(-50%) rotate(225deg)!important;}' +
+        // la bande de la poignee s'eleve un peu pour loger la croix et l'agrandissement, a droite
+        SC4 + ':not(.collapsed)>.pwaPoignee{flex:0 0 36px!important;height:36px!important;min-height:36px!important;}' +
+        R4 + '#panelHeaderActions{position:absolute!important;top:1px!important;right:4px!important;left:auto!important;bottom:auto!important;height:34px!important;display:flex!important;align-items:center!important;gap:2px!important;margin:0!important;padding:0!important;background:none!important;box-shadow:none!important;z-index:3!important;}' +
+        R4 + '#panelHeaderActions button{width:40px!important;height:34px!important;padding:0!important;display:flex!important;align-items:center!important;justify-content:center!important;}' +
+    '}',
+
     // --- icones au trait (posees par le script ci-dessous)
     R + '.pwaSobreIco{width:18px!important;height:18px!important;display:block!important;stroke:currentColor!important;fill:none!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;pointer-events:none!important;}',
     R + '[data-pwa-sobre]{align-items:center!important;justify-content:center!important;}',
