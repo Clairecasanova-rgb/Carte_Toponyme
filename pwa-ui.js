@@ -13326,7 +13326,11 @@
     R + '#cfMultiSelectBar .cf-multi-btn{padding:0 10px!important;}',
     R + '#cfMultiSelectBar .cf-multi-btn span{color:inherit!important;font:inherit!important;background:none!important;}',
     R + '#cfMultiSelectBar input[type="color"]{width:32px!important;padding:3px!important;background:#fff!important;}',
-    R + '#cfMultiSelectBar .cf-multi-btn.delete{color:#a3271c!important;}',
+    // plus de rouge sur "Suppr." : meme couleur que les autres boutons, dans les deux barres de multi-selection
+    R + '#cfMultiSelectBar .cf-multi-btn.delete{color:' + INK + '!important;}',
+    R + '#multiSelectBar{background:none!important;border:0!important;border-bottom:1px solid ' + HAIR + '!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:8px 0!important;align-items:center!important;justify-content:space-between!important;}',
+    R + '#multiSelectBar .multi-btn{color:' + INK + '!important;}',
+    R + '#multiSelectBar .multi-btn span{background:none!important;color:inherit!important;border:0!important;border-radius:0!important;padding:0!important;margin:0 0 0 6px!important;min-width:0!important;display:inline!important;font:400 12px/1 var(--sans,Segoe UI,sans-serif)!important;}',
     R + '#selectionToolbar,' + R + '#savedSelectionsBar{flex-wrap:wrap!important;gap:8px!important;}',
     R + '#selectionQuickActions{flex:1 1 100%!important;width:100%!important;flex-wrap:wrap!important;gap:4px!important;justify-content:flex-start!important;margin:0!important;}',
     // le compteur est deja ecrit sur la ligne au-dessus : la place va aux boutons
@@ -13375,8 +13379,14 @@
 
     // --- onglet Projet : plus de bloc a liseré
     R + '.projet-current{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:2px 0 8px!important;}',
-    R + '.projet-current span{color:' + INK + '!important;font-weight:600!important;}',
-    R + '.projet-current span.pwaSobreNb{display:block!important;margin-top:3px!important;font:400 11px/1.3 var(--sans,Segoe UI,sans-serif)!important;color:' + MUT + '!important;}',
+    // nom du projet lisible d'un coup d'oeil ; l'identifiant en retrait, les compteurs sur deux lignes nettes
+    // une seule ligne : le nom, l'identifiant en petit, les chiffres a droite ; le titre "Projet actuel" est masque
+    R + '.projet-current{display:flex!important;align-items:baseline!important;flex-wrap:wrap!important;gap:4px 8px!important;padding:2px 0 12px!important;margin-top:0!important;}',
+    R + '.projet-section:has(#projetActuelInfo)>.projet-section-title{display:none!important;}',
+    R + '.projet-current #projetActuelNom{display:inline!important;color:' + INK + '!important;font:600 16px/1.3 var(--sans,Segoe UI,sans-serif)!important;}',
+    R + '.projet-current #projetActuelNom small.pwaSobreId{font-size:0!important;margin-left:6px!important;white-space:nowrap!important;}',
+    R + '.projet-current #projetActuelNom small.pwaSobreId::after{content:attr(data-court);font:400 12px/1.3 var(--sans,Segoe UI,sans-serif);color:#8a7f76;}',
+    R + '.projet-current span.pwaSobreNb{display:inline!important;margin:0 0 0 auto!important;white-space:nowrap!important;font:400 12px/1.3 var(--sans,Segoe UI,sans-serif)!important;color:#8a7f76!important;}',
     R + '.projet-section-title{text-transform:none!important;letter-spacing:0!important;}',
 
     R + '#emptySelection .empty-icon{display:none!important;}',
@@ -13659,11 +13669,35 @@
                 // elements personnalises : ceux du projet ACTIF seulement (compteur tenu par la carte)
                 var cfc = document.getElementById('customFeatureCount');
                 var nAct = cfc ? (cfc.textContent || '').trim() : '';
-                var morceaux = [];
-                if (/^\d+$/.test(nAct)) morceaux.push(nAct + (nAct === '1' || nAct === '0' ? ' élément personnalisé' : ' éléments personnalisés') + ' dans ce projet');
-                if (rat.length) morceaux.push(rat.length + (rat.length > 1 ? ' projets rattachés' : ' projet rattaché') + ' à cette carte');
+                var morceaux = [], detail = [];
+                if (/^\d+$/.test(nAct)) {
+                    var unEl = (nAct === '1' || nAct === '0');
+                    morceaux.push(nAct + (unEl ? ' élément' : ' éléments'));
+                    detail.push(nAct + (unEl ? ' élément personnalisé' : ' éléments personnalisés') + ' dans ce projet');
+                }
+                if (rat.length) {
+                    morceaux.push(rat.length + (rat.length > 1 ? ' projets' : ' projet'));
+                    detail.push(rat.length + (rat.length > 1 ? ' projets rattachés' : ' projet rattaché') + ' à cette carte');
+                }
                 var tp2 = morceaux.join(' · ');
+                if (ln.title !== detail.join(' ; ')) ln.title = detail.join(' ; ');
                 if (ln.textContent !== tp2) ln.textContent = tp2;
+            }
+            // selection vide : on y met des toponymes comme des elements du projet, d'ou "element"
+            var evT = sc.querySelector('#emptySelection .empty-text');
+            if (evT && /toponyme/i.test(evT.textContent)) evT.textContent = 'Aucun élément sélectionné';
+            var evH = sc.querySelector('#emptySelection .empty-hint');
+            if (evH && /toponyme/i.test(evH.textContent)) evH.textContent = 'Rechercher puis ajouter des éléments';
+            // l'identifiant "(ID: 58)" est mis en retrait du nom ; le texte lu par la carte reste identique
+            var pn = document.getElementById('projetActuelNom');
+            if (pn && !pn.children.length) {
+                var mi = /^(.*?)\s*(\(ID:\s*\d+\))\s*$/.exec(pn.textContent || '');
+                if (mi) {
+                    pn.textContent = '';
+                    pn.appendChild(document.createTextNode(mi[1] + ' '));
+                    var smi = document.createElement('small'); smi.className = 'pwaSobreId'; smi.textContent = mi[2]; smi.setAttribute('data-court', mi[2].replace(/[()]/g, '').replace(':', ''));
+                    pn.appendChild(smi);
+                }
             }
             // "Copier vers un autre projet" : sans la petite fleche devant
             var bcp = document.getElementById('btnCopyToProject');
