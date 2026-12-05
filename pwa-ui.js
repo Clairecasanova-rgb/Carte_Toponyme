@@ -13229,6 +13229,7 @@
     // id triple : passer devant les regles du theme, qui empilent deja plusieurs id
     var R = 'html.pwaSobre body #searchContainer#searchContainer#searchContainer ';
     var R4 = 'html.pwaSobre body #searchContainer#searchContainer#searchContainer#searchContainer ';
+    var SC4 = 'html.pwaSobre body #searchContainer#searchContainer#searchContainer#searchContainer';
 
     var css = [
     // --- onglets principaux : texte, onglet actif souligne, compteur sans bulle
@@ -13428,6 +13429,17 @@
     R4 + '*::-webkit-scrollbar-button,' + 'html.pwaSobre body #modernDetailPanel::-webkit-scrollbar-button,' + 'html.pwaSobre body #modernDetailPanel *::-webkit-scrollbar-button{display:none!important;width:0!important;height:0!important;}',
     '@supports not selector(::-webkit-scrollbar){' + R4 + '*,' + 'html.pwaSobre body #modernDetailPanel *{scrollbar-width:thin!important;scrollbar-color:#8a7f76 transparent!important;}}',
     R4 + '#panelTabs{scrollbar-width:none!important;}',
+
+    // --- ORDINATEUR (panneau lateral) : le nom de l'onglet ouvert s'ecrit a cote de son icone, et les
+    // sous-onglets Nouveau / Liste sont deux mots, l'ouvert souligne. Le telephone garde ses gelules.
+    '@media (min-width:769px){' +
+        R4 + '#panelTabs .panel-tab{flex:0 1 auto!important;padding:0 9px!important;}' +
+        R4 + '#panelTabs .panel-tab.active .tab-label{display:inline!important;margin-left:7px!important;font:600 13px/1 var(--sans,Segoe UI,sans-serif)!important;color:' + INK + '!important;}' +
+        R4 + '#drawPanelTabs{gap:18px!important;padding:6px 14px 0!important;border-bottom:1px solid ' + HAIR + '!important;}' +
+        R4 + '#drawPanelTabs .draw-tab{height:36px!important;padding:0!important;border-radius:0!important;background:none!important;color:#8a7f76!important;font-weight:400!important;}' +
+        R4 + '#drawPanelTabs .draw-tab.active{background:none!important;color:' + INK + '!important;font-weight:600!important;box-shadow:inset 0 -2px 0 ' + INK + '!important;}' +
+        R4 + '#drawPanelTabs .draw-tab.active .tab-badge{color:#8a7f76!important;}' +
+    '}',
 
     // --- icones au trait (posees par le script ci-dessous)
     R + '.pwaSobreIco{width:18px!important;height:18px!important;display:block!important;stroke:currentColor!important;fill:none!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important;pointer-events:none!important;}',
