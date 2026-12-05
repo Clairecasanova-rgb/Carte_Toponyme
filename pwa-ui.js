@@ -3103,6 +3103,7 @@
         // grand rayon. Repli automatique en GET (lots de 180) si le POST
         // n'est pas accepte (status method/format ou blocage reseau/CORS).
         var out = [], i = 0, MAXTRY = 7, postOk = true;
+        out._manq = [];   // indices des points sans altitude (comptes a 0 m)
         var CH_POST = 1500, CH_GET = 180;
         function lonsLats(slice) {
             return [slice.map(function(p) { return p[1].toFixed(6); }).join('|'),
@@ -3165,7 +3166,8 @@
                 // lointain -> elles se retrouvaient "sur des cretes".
                 for (var qi = 0; qi < slice.length; qi++) {
                     var z = ev[qi];
-                    out.push((typeof z === 'number' && z > -1000) ? z: 0);
+                    if (typeof z === 'number' && z > -1000) out.push(z);
+                    else { out._manq.push(out.length); out.push(0); }
                 }
                 i += slice.length;
                 if (onProgress) onProgress(Math.min(i, pts.length), pts.length);
@@ -5702,9 +5704,21 @@
         m.querySelector('#pwaVSorigMap').onclick = function() {
             m.remove();
             showToast('Toucher un point sur la carte pour le champ de visibilite.', 5000);
-            map.once('click', function(e) {
-                _vsParamsModal(e.latlng.lat, e.latlng.lng);
-            });
+            // Le toucher est pris sur le conteneur de la carte, avant Leaflet : un toucher sur un
+            // marqueur ou un element (qui n'emet pas de clic de carte) compte aussi, et n'ouvre pas sa bulle.
+            // Un deplacement de la carte ou un toucher sur un bouton de la carte ne compte pas.
+            var cont = map.getContainer();
+            var pris = function(e) {
+                if (e.target && e.target.closest && e.target.closest('.leaflet-control')) return;
+                if (map.dragging && map.dragging.moved && map.dragging.moved()) return;
+                var ll = null;
+                try { ll = map.mouseEventToLatLng(e); } catch(_e) { ll = null; }
+                if (!ll) return;
+                cont.removeEventListener('click', pris, true);
+                e.stopPropagation(); e.preventDefault();
+                _vsParamsModal(ll.lat, ll.lng);
+            };
+            cont.addEventListener('click', pris, true);
         };
         m.querySelector('#pwaVSorigGps').onclick = function() {
             m.remove();
@@ -5746,6 +5760,9 @@
             '<label style="display:block;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:10px;">' +
             'Hauteur observateur (m)<br>' +
             '<input type="number" id="pwaVSh" value="1.7" min="0" max="80" step="0.1" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;"></label>' +
+            '<label style="display:block;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:10px;">' +
+            'Hauteur de ce qui est regardé (m, 0 = le sol)<br>' +
+            '<input type="number" id="pwaVSth" value="0" min="0" max="80" step="0.1" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;"></label>' +
             '<label style="display:block;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:8px;">' +
             'Ouverture<br>' +
             '<select id="pwaVSw" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:4px;">' +
@@ -5780,7 +5797,6 @@
             '<option value="points">Points (semis)</option>' +
             '<option value="zones">Zones (aplat plein)</option>' +
             '</select></label>' +
-            '<div style="font-size:11px;color:#999;margin-bottom:12px;">MNT IGN (RGE ALTI/LiDAR HD) + courbure terrestre. Grain = finesse d\'echantillonnage (fin = plus detaille, plus de requetes, plus lent). Style Zones = les mailles fusionnent en aplat continu meme en tres fin. Au-dela d\'une dizaine de km le pas s\'espace de toute facon.</div>' +
             '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
             '<button id="pwaVSx" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Annuler</button>' +
             '<button id="pwaVSgo" style="background:var(--prim,#8b4513);color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Lancer</button>' +
@@ -5804,12 +5820,14 @@
             ckT.checked = (localStorage.getItem('pwaVSshowTopo') === '1');   // defaut: inactif
             grSel.value = localStorage.getItem('pwaVSgrain') || '40';        // defaut: Moyen (vue 14:01)
             stSel.value = localStorage.getItem('pwaVSstyle') || 'points';    // defaut: Points (= rendu d'origine)
+            m.querySelector('#pwaVSth').value = localStorage.getItem('pwaVStgtH') || '0';
         } catch(_e) { ckP.checked = true; ckT.checked = false; grSel.value = '40'; stSel.value = 'points'; }
         m.querySelector('#pwaVSx').onclick = function() { m.remove(); };
         m.onclick = function(e) { if (e.target === m) m.remove(); };
         m.querySelector('#pwaVSgo').onclick = function() {
             var rkm = parseFloat(rg.value) || 2;
-            var oh = parseFloat(m.querySelector('#pwaVSh').value) || 1.7;
+            var oh = parseFloat(String(m.querySelector('#pwaVSh').value).replace(',', '.')) || 1.7;
+            var th = Math.max(0, parseFloat(String(m.querySelector('#pwaVSth').value).replace(',', '.')) || 0);
             var aw = parseInt(wsel.value, 10) || 360;
             var ac = parseInt(az.value, 10) || 0;
             var sP = !!ckP.checked, sT = !!ckT.checked;
@@ -5820,9 +5838,10 @@
                 localStorage.setItem('pwaVSshowTopo', sT ? '1' : '0');
                 localStorage.setItem('pwaVSgrain', String(grainM));
                 localStorage.setItem('pwaVSstyle', styleZones ? 'zones' : 'points');
+                localStorage.setItem('pwaVStgtH', String(th));
             } catch(_e) {}
             m.remove();
-            _vsCompute({ lat: lat, lon: lon, radiusM: rkm * 1000, obsH: oh,
+            _vsCompute({ lat: lat, lon: lon, radiusM: rkm * 1000, obsH: oh, tgtH: th,
                          azC: ac, azW: aw, showPerso: sP, showTopo: sT,
                          grainM: grainM, styleZones: styleZones });
         };
@@ -5830,6 +5849,7 @@
 
     function _vsCompute(P) {
         var lat = P.lat, lon = P.lon, radiusM = P.radiusM, obsH = P.obsH;
+        var tgtH = Math.max(0, P.tgtH || 0);   // hauteur de ce qui est regarde (0 = le sol)
         var full = (P.azW >= 360);
         var az0 = full ? 0 : (P.azC - P.azW / 2);
         // Allocation ISOTROPE du budget: on equilibre rayons (angulaire) ET
@@ -5872,12 +5892,29 @@
             for (k = 1; k <= N; k++) pts.push(_vsDest(lat, lon, stepM * k, ang));
         }
         _vsProgShow('Altimetrie 0 / ' + pts.length + '...');
-        _vsFetchElev(pts, function(done, tot) {
-            _vsProgSet(done < tot
-                ? ('Altimetrie ' + done + ' / ' + tot + '...')
-                : 'Analyse du relief...');
+        // L'altitude du point d'observation est demandee d'abord, seule : sans elle (mer, hors
+        // couverture IGN) le calcul n'a pas de sens, et on evite des dizaines de requetes inutiles.
+        _vsFetchElev([[lat, lon]]).then(function(e0) {
+            if (e0._manq && e0._manq.length) {
+                _vsProgHide();
+                showToast('Altitude indisponible au point choisi (mer ou hors couverture IGN) : calcul impossible.', 7000);
+                var st = new Error('stop'); st.__stop = true; throw st;
+            }
+            return _vsFetchElev(pts, function(done, tot) {
+                _vsProgSet(done < tot
+                    ? ('Altimetrie ' + done + ' / ' + tot + '...')
+                    : 'Analyse du relief...');
+            });
         }).then(function(elev) {
             _vsProgSet('Analyse du relief...');
+            // Altitudes que l'IGN n'a pas fournies (mer, hors couverture) : comptees a 0 m.
+            // Sans altitude au point d'observation, le calcul n'a pas de sens : on s'arrete.
+            var manq = elev._manq || [];
+            if (manq.indexOf(0) !== -1) {
+                _vsProgHide();
+                showToast('Altitude indisponible au point choisi (mer ou hors couverture IGN) : calcul impossible.', 7000);
+                return;
+            }
             var obsTot = elev[0] + obsH;
             var T = targets.length;
             var sBase = 1 + T;
@@ -5902,7 +5939,9 @@
                     var d = stepM * k;
                     var z = elev[idx++] - _vsCurv(d);
                     var slope = (z - obsTot) / d;
-                    var isVis = (slope >= maxSlope);
+                    // visible si le SOMMET de ce qui est regarde (sol + tgtH) depasse le relief
+                    // deja rencontre ; le relief qui masque reste, lui, le sol nu
+                    var isVis = ((z + tgtH - obsTot) / d >= maxSlope);
                     visArr.push(isVis);
                     if (isVis) {
                         var pos = _vsDest(lat, lon, d, bearings[r]);
@@ -5937,7 +5976,8 @@
                 // STRICT: rayon vraiment proche (<= 1 pas angulaire) ET cible
                 // qui depasse nettement le relief bloquant (marge +0.05 deg,
                 // plus de tolerance negative qui laissait passer du masque).
-                var vis = (bd <= Math.max(rayStep, 1.5)) && (tang >= blockAng + 0.05);
+                var tangH = Math.atan2(tz + tgtH - obsTot, tt.dist) * 180 / Math.PI;
+                var vis = (bd <= Math.max(rayStep, 1.5)) && (tangH >= blockAng + 0.05);
                 tgt.push({ name: tt.name, lat: tt.lat, lon: tt.lon, dist: tt.dist,
                            bearing: tbear, ang: tang, visible: vis });
             }
@@ -5945,7 +5985,7 @@
                 id: 'vs-' + Date.now(),
                 name: 'Vue ' + new Date().toLocaleDateString('fr-FR') + ' '
                     + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-                lat: lat, lon: lon, obsH: obsH, obsElev: Math.round(elev[0]),
+                lat: lat, lon: lon, obsH: obsH, tgtH: tgtH, altManq: manq.length, nbPts: elev.length, obsElev: Math.round(elev[0]),
                 radiusM: radiusM, azC: P.azC, azW: P.azW, full: full,
                 stepM: stepM, N: N, nRays: nRays, rayStep: rayStep,
                 styleZones: !!P.styleZones, bandOut: BANDS,
@@ -5957,7 +5997,9 @@
             res.panoramaURL = _vsBuildPanorama(res);  // dataURL
             res.perspectiveURL = _vsBuildPanoramaPerspective(res);  // dataURL
             _vsProgHide();
-            showToast('Champ de visibilite calcule.', 4000);
+            showToast(manq.length > elev.length * 0.02
+                ? ('Champ de visibilité calculé. ' + manq.length + ' points sur ' + elev.length + ' sans altitude IGN (mer ou hors couverture), comptés à 0 m.')
+                : 'Champ de visibilité calculé.', manq.length > elev.length * 0.02 ? 8000 : 4000);
             _vsResultModal(res);
             // Lancement depuis position GPS: on enchaine direct sur la
             // Camera AR pour eviter a l'utilisateur de naviguer + on ouvre
@@ -6013,6 +6055,7 @@
                 });
             });
         }).catch(function(err) {
+            if (err && err.__stop) return;
             _vsProgHide();
             showToast('Echec du calcul: ' + (err && err.message ? err.message: 'erreur reseau'), 6000);
         });
@@ -6072,7 +6115,8 @@
             className: 'pwa-vs-overlay' }).addTo(_vsLayer);
         L.circleMarker([res.lat, res.lon], {
             radius: 6, color: '#fff', weight: 2, fillColor: '#1e8449', fillOpacity: 1
-        }).bindPopup('Observation<br>sol ~' + res.obsElev + ' m (+' + res.obsH + ' m)').addTo(_vsLayer);
+        }).bindPopup('Observation<br>sol ~' + res.obsElev + ' m (+' + res.obsH + ' m)'
+            + (res.tgtH ? '<br>cible haute de ' + res.tgtH + ' m' : '')).addTo(_vsLayer);
         res.targets.forEach(function(t) {
             L.circleMarker([t.lat, t.lon], {
                 radius: 5, weight: 2, color: '#fff',
