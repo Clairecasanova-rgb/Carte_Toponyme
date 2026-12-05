@@ -2885,6 +2885,26 @@
     }
     // Fenetre regroupant "Ma position" + "Parcours de marche",
     // ouverte depuis le bouton flottant Position.
+    // Styles communs aux fenetres de menu (hors-ligne, position) : police et couleurs du panneau,
+    // formes arrondies de la fenetre et des boutons, aucun bouton mis en avant par un fond ;
+    // rubriques en noir, explications en gris (ni orange ni brun).
+    var _FEN = (function () {
+        var police = 'var(--sans,Segoe UI,sans-serif)';
+        var bouton = 'display:block;width:100%;box-sizing:border-box;padding:10px 12px;margin:0;background:#fff;color:#262330;'
+            + 'border:1px solid #aeb4b2;border-radius:6px;cursor:pointer;text-align:left;font:500 13px/1.3 ' + police + ';';
+        return {
+            boite: 'background:#fbfbfa;border-radius:10px;max-width:480px;width:100%;max-height:88vh;overflow-y:auto;'
+                + 'padding:20px 22px;box-shadow:0 4px 24px rgba(0,0,0,0.3);box-sizing:border-box;font-family:' + police + ';',
+            titre: 'margin:0;font:600 17px/1.3 ' + police + ';color:#262330;',
+            fermer: 'background:none;border:none;font-size:22px;cursor:pointer;color:#8a7f76;line-height:1;padding:0 4px;',
+            rubrique: 'font:600 12px/1.3 ' + police + ';color:#262330;margin:16px 0 6px 0;border-bottom:1px solid #e0e4e3;padding-bottom:4px;',
+            bouton: bouton,
+            actif: bouton + 'background:#eceeec;font-weight:600;',
+            danger: bouton + 'color:#a3271c;',
+            info: 'font:400 12px/1.5 ' + police + ';color:#8a7f76;background:none;padding:8px 0;margin-bottom:6px;border-bottom:1px solid #e0e4e3;'
+        };
+    })();
+
     function _togglePosMenu() {
         var ex = document.getElementById('pwaPosPanel');
         if (ex) { ex.remove(); return; }
@@ -2895,29 +2915,23 @@
             'font-family:var(--sans,Segoe UI,sans-serif);';
         var fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement;
         (fsEl && !fsEl.contains(document.body) ? fsEl: document.body).appendChild(m);
-        // Meme palette (brun/creme/olive) mais ton DISCRET: fonds clairs,
-        // texte brun, bordure fine — pas d'aplats satures.
-        var sectionTitle = 'font:700 10px var(--sans,Segoe UI,sans-serif);text-transform:uppercase;letter-spacing:0.6px;color:var(--ink3,#8b7355);margin:14px 0 6px 2px;border-bottom:1px solid var(--tagbg,#f0ebe3);padding-bottom:4px;';
-        var btnDiscret = 'background:var(--pan,#f7f3ec);color:var(--ink2,#5a3a1a);border:1px solid var(--bd2,#e3dac8);padding:9px 12px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);text-align:left;width:100%;transition:background 0.15s;';
-        var btnPrimary = btnDiscret;
-        var btnSecondary = btnDiscret;
-        // Live ON: teinte teal douce (etat actif) ; OFF: discret comme le reste
-        var liveStyle = _liveOn
-            ? 'background:#e6f4f0;color:#0e7a68;border:1px solid #bfe3da;padding:9px 12px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);text-align:left;width:100%;transition:background 0.15s;'
-            : btnDiscret;
+        var sectionTitle = _FEN.rubrique;
+        var btnPrimary = _FEN.bouton;
+        var btnSecondary = _FEN.bouton;
+        // partage en direct en cours : le bouton est marque actif
+        var liveStyle = _liveOn ? _FEN.actif : _FEN.bouton;
         m.innerHTML =
-            '<div style="background:#fff;border-radius:10px;max-width:480px;width:100%;max-height:88vh;'
-            + 'overflow-y:auto;padding:20px 22px;box-shadow:0 4px 24px rgba(0,0,0,0.3);">' +
+            '<div style="' + _FEN.boite + '">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">' +
-            '<h2 style="margin:0;font-size:17px;color:var(--ink2,#5a3a1a);font-family:var(--sans,Segoe UI,sans-serif);">Itineraire &amp; position</h2>' +
-            '<button id="pwaPPClose" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--ink3,#8b7355);line-height:1;padding:0 4px;">&times;</button>' +
+            '<h2 style="' + _FEN.titre + '">Itin\u00E9raire et position</h2>' +
+            '<button id="pwaPPClose" style="' + _FEN.fermer + '">&times;</button>' +
             '</div>' +
             '<div style="' + sectionTitle + '">Ma position</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
             '<button id="pwaPosA" style="' + btnPrimary + '">Publier ma position sur la carte</button>' +
             '<button id="pwaPosB" style="' + btnSecondary + '">Envoyer ma position (lien)</button>' +
             '<button id="pwaPosC" style="' + liveStyle + '">'
-            + (_liveOn ? 'Arreter le partage en direct' : 'Partager ma position en direct') + '</button>' +
+            + (_liveOn ? 'Arr\u00EAter le partage en direct' : 'Partager ma position en direct') + '</button>' +
             '</div>' +
             '<div style="' + sectionTitle + '">Parcours de marche</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
@@ -2925,7 +2939,7 @@
             '</div>' +
             '<div style="' + sectionTitle + '">Analyse</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
-            '<button id="pwaPosVS" style="' + btnSecondary + '">Champ de visibilite (MNT)</button>' +
+            '<button id="pwaPosVS" style="' + btnSecondary + '">Champ de visibilit\u00E9 (MNT)</button>' +
             '</div>' +
             '</div>';
         if (typeof L !== 'undefined' && L.DomEvent) {
@@ -5668,29 +5682,16 @@
             + 'font-family:var(--sans,Segoe UI,sans-serif);';
         var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
         (fsEl && !fsEl.contains(document.body) ? fsEl: document.body).appendChild(m);
-        m.innerHTML = '<div style="background:#fff;border-radius:10px;max-width:360px;'
-            + 'width:100%;padding:18px 20px;">'
-            + '<h2 style="margin:0 0 8px;font-size:16px;color:var(--ink2,#5a3a1a);">Origine du champ '
-            + 'de visibilite</h2>'
-            + '<div style="font-size:12px;color:#7a5a3a;margin-bottom:14px;">'
-            + 'Tous les caps, distances et la vue AR sont calcules depuis ce point.</div>'
-            + '<button id="pwaVSorigMap" style="width:100%;background:#ecdcbe;'
-            + 'color:var(--ink2,#5a3a1a);border:1px solid #dcc596;padding:11px 12px;border-radius:6px;'
-            + 'cursor:pointer;font:600 13px Segoe UI;margin-bottom:8px;text-align:left;">'
-            + 'Choisir un point sur la carte'
-            + '<div style="font-weight:400;font-size:11px;color:#8a6a44;margin-top:2px;">'
-            + 'Pour analyser depuis un site precis (sommet, chapelle, ruine…)</div>'
-            + '</button>'
-            + '<button id="pwaVSorigGps" style="width:100%;background:#d9e8cb;'
-            + 'color:#3c5730;border:1px solid #bcd4a6;padding:11px 12px;border-radius:6px;'
-            + 'cursor:pointer;font:600 13px Segoe UI;margin-bottom:8px;text-align:left;">'
-            + 'Depuis ma position GPS'
-            + '<div style="font-weight:400;font-size:11px;color:#5e7350;margin-top:2px;">'
-            + 'Pour une vue AR exacte la ou tu te trouves sur le terrain</div>'
-            + '</button>'
+        // memes styles que les fenetres Position et Hors-ligne (_FEN) : deux boutons au meme gabarit,
+        // sans fond orange ni vert, sans texte d'explication (retires a la demande, 2026-12-05)
+        m.innerHTML = '<div style="' + _FEN.boite + 'max-width:380px;">'
+            + '<h2 style="' + _FEN.titre + 'margin:0 0 14px;">Origine du champ de visibilité</h2>'
+            + '<button id="pwaVSorigMap" style="' + _FEN.bouton + 'margin-bottom:8px;">'
+            + 'Choisir un point sur la carte</button>'
+            + '<button id="pwaVSorigGps" style="' + _FEN.bouton + 'margin-bottom:12px;">'
+            + 'Depuis ma position GPS</button>'
             + '<div style="display:flex;justify-content:flex-end;">'
-            + '<button id="pwaVSorigX" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;'
-            + 'padding:7px 12px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">'
+            + '<button id="pwaVSorigX" style="' + _FEN.bouton + 'width:auto;display:inline-block;padding:8px 14px;">'
             + 'Annuler</button></div></div>';
         if (typeof L !== 'undefined' && L.DomEvent) {
             L.DomEvent.disableClickPropagation(m);
@@ -7333,49 +7334,40 @@
             'display:flex;align-items:center;justify-content:center;padding:16px;font-family:var(--sans,Segoe UI,sans-serif);';
         var fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement;
         (fsEl && !fsEl.contains(document.body) ? fsEl: document.body).appendChild(m);
-        // Ton DISCRET, meme palette brun/creme/olive. Hierarchie conservee:
-        // les actions auparavant en couleur foncee (primary/accent) restent
-        // mises en avant via un fond creme plus chaud + texte plus appuye ;
-        // les autres en creme tres clair.
-        var _bbase = 'padding:9px 12px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);text-align:left;width:100%;transition:background 0.15s;';
-        // Emphase (ex-#8b4513) : fond creme chaud, bordure ambree, texte appuye
-        var btnPrimary = 'background:#efe1cd;color:var(--ink2,#5a3a1a);border:1px solid #d8c2a0;font-weight:700;' + _bbase;
-        // Secondaire: creme tres clair
-        var btnSecondary = 'background:var(--pan,#f7f3ec);color:var(--ink2,#5a3a1a);border:1px solid var(--bd2,#e3dac8);' + _bbase;
-        // Accent (ex-#5a3a1a, le plus fonce) : meme emphase que primary
-        var btnAccent = btnPrimary;
-        // Danger: rouge sobre, fond clair
-        var btnDanger = 'background:#fcf1ef;color:#c0392b;border:1px solid #e8c8c4;' + _bbase;
-        // Test: actif = teal doux ; inactif = secondaire discret
-        var btnTest = isForcedOffline()
-            ? 'background:#e6f4f0;color:#0e7a68;border:1px solid #bfe3da;' + _bbase: 'background:var(--pan,#f7f3ec);color:var(--ink2,#5a3a1a);border:1px solid var(--bd2,#e3dac8);' + _bbase;
-        var sectionTitle = 'font:700 10px var(--sans,Segoe UI,sans-serif);text-transform:uppercase;letter-spacing:0.6px;color:var(--ink3,#8b7355);margin:14px 0 6px 2px;border-bottom:1px solid var(--tagbg,#f0ebe3);padding-bottom:4px;';
+        // Memes styles que la fenetre Position (_FEN) : plus de bouton mis en avant par un fond orange.
+        var btnPrimary = _FEN.bouton;
+        var btnSecondary = _FEN.bouton;
+        var btnAccent = _FEN.bouton;
+        var btnDanger = _FEN.danger;
+        // mode test hors-ligne en cours : le bouton est marque actif
+        var btnTest = isForcedOffline() ? _FEN.actif : _FEN.bouton;
+        var sectionTitle = _FEN.rubrique;
 
         m.innerHTML =
-            '<div style="background:#fff;border-radius:10px;max-width:480px;width:100%;max-height:88vh;overflow-y:auto;padding:20px 22px;box-shadow:0 4px 24px rgba(0,0,0,0.3);">' +
+            '<div style="' + _FEN.boite + '">' +
 
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">' +
-            '<h2 style="margin:0;font-size:17px;color:var(--ink2,#5a3a1a);font-family:var(--sans,Segoe UI,sans-serif);">Mode hors-ligne</h2>' +
-            '<button id="pwaMClose" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--ink3,#8b7355);line-height:1;padding:0 4px;">&times;</button>' +
+            '<h2 style="' + _FEN.titre + '">Mode hors-ligne</h2>' +
+            '<button id="pwaMClose" style="' + _FEN.fermer + '">&times;</button>' +
             '</div>' +
 
-            '<div id="pwaMStats" style="font-size:11px;color:var(--ink2,#5a3a1a);background:var(--pan,#faf7f2);padding:9px 11px;border-radius:6px;margin-bottom:8px;border:1px solid var(--tagbg,#f0ebe3);line-height:1.5;">Chargement des statistiques...</div>' +
+            '<div id="pwaMStats" style="' + _FEN.info + '">Chargement des statistiques...</div>' +
 
             // Section: INSTALLATION
             '<div style="' + sectionTitle + '">Installation</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
-            '<button id="pwaMInstall" style="' + btnPrimary + '">Installer cette carte sur l\'ecran d\'accueil</button>' +
+            '<button id="pwaMInstall" style="' + btnPrimary + '">Installer cette carte sur l\'\u00E9cran d\'accueil</button>' +
             '</div>' +
 
             // Section: HORS-LIGNE
-            '<div style="' + sectionTitle + '">Donnees hors-ligne</div>' +
+            '<div style="' + sectionTitle + '">Donn\u00E9es hors-ligne</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
-            '<button id="pwaMPrecache" style="' + btnPrimary + '">Pre-charger ou ajuster une zone</button>' +
+            '<button id="pwaMPrecache" style="' + btnPrimary + '">Pr\u00E9-charger ou ajuster une zone</button>' +
             '<button id="pwaMShowZone" style="' + btnSecondary + '">' +
                 (isPrecachedZoneVisible() ? 'Masquer la zone hors-ligne sur la carte' :
-                 (getStoredZone() ? 'Afficher la zone hors-ligne sur la carte' : 'Aucune zone hors-ligne enregistree')) +
+                 (getStoredZone() ? 'Afficher la zone hors-ligne sur la carte' : 'Aucune zone hors-ligne enregistr\u00E9e')) +
             '</button>' +
-            '<button id="pwaMClear" style="' + btnSecondary + '">Consulter / gerer le cache hors-ligne</button>' +
+            '<button id="pwaMClear" style="' + btnSecondary + '">Consulter / g\u00E9rer le cache hors-ligne</button>' +
             '</div>' +
 
             // Position & parcours: regroupes dans la fenetre du bouton Position
@@ -7395,7 +7387,7 @@
             '<div style="' + sectionTitle + '">Maintenance</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
             '<button id="pwaMReload" style="' + btnSecondary + '">Actualiser la page</button>' +
-            '<button id="pwaMUpdate" style="' + btnSecondary + '">Forcer la mise a jour PWA</button>' +
+            '<button id="pwaMUpdate" style="' + btnSecondary + '">Forcer la mise \u00E0 jour PWA</button>' +
             '</div>' +
 
             '</div>';
