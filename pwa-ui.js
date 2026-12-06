@@ -2970,8 +2970,13 @@
     var _vsLayer = null, _vsLast = null;
     var _vsShownLayers = {};  // id -> L.layerGroup (vues affichees simultanement)
     var VS_ALTI = 'https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json';
+    // Serveurs de reperes (OpenStreetMap, API Overpass), essayes dans l'ordre puis une seconde fois :
+    // le serveur principal refuse souvent (502, 406) et un miroir peut repondre "200" avec une
+    // page d'erreur au lieu des donnees (constate le 2026-12-05).
     var VS_OVERPASS = ['https://overpass-api.de/api/interpreter',
-                       'https://overpass.kumi.systems/api/interpreter'];
+                       'https://overpass.kumi.systems/api/interpreter',
+                       'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+                       'https://overpass.private.coffee/api/interpreter'];
     var VS_R = 6371000, VS_K = 0.13;  // rayon terre + coeff refraction
 
     function _vsDest(lat, lon, distM, bearingDeg) {
@@ -3008,19 +3013,19 @@
         ph.innerHTML = '<div style="font-weight:700;font-size:15px;">'
             + 'Estimation du cap par GPS</div>'
             + '<div id="pwaWalkMsg" style="text-align:center;max-width:340px;'
-            + 'opacity:0.9;font-size:12px;">Tiens le téléphone comme en AR (camera '
-            + 'vers l\'avant) et marche en ligne droite dans cette direction.</div>'
+            + 'opacity:0.9;font-size:12px;">Tenir le téléphone droit devant soi (caméra '
+            + 'vers l\'avant) et marcher en ligne droite dans cette direction.</div>'
             + '<div style="font-size:42px;font-weight:700;color:#aef;margin-top:8px;" '
             + 'id="pwaWalkDist">0.0 m</div>'
             + '<div id="pwaWalkBar" style="width:80%;max-width:300px;height:6px;'
-            + 'background:rgba(255,255,255,0.18);border-radius:3px;overflow:hidden;">'
+            + 'background:rgba(255,255,255,0.16);border-radius:3px;overflow:hidden;">'
             + '<div id="pwaWalkBarF" style="width:0%;height:100%;background:#4caf50;'
             + 'transition:width 0.3s;"></div></div>'
             + '<div id="pwaWalkLive" style="font-size:11px;opacity:0.75;">'
             + 'En attente du GPS…</div>'
-            + '<button id="pwaWalkX" style="margin-top:16px;background:var(--tagbg,#f0ebe3);'
-            + 'color:var(--ink2,#5a3a1a);border:none;border-radius:6px;padding:8px 16px;'
-            + 'cursor:pointer;font:600 12px Segoe UI;">Annuler</button>';
+            + '<button id="pwaWalkX" style="margin-top:16px;background:#eceeec;'
+            + 'color:#262330;border:none;border-radius:6px;padding:8px 16px;'
+            + 'cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Annuler</button>';
         ov.appendChild(ph);
         var first = null, watch = -1, done = false;
         var TARGET_M = 15;
@@ -3044,7 +3049,7 @@
             if (!first) {
                 if (c.accuracy != null && c.accuracy <= 25) {
                     first = { lat: c.latitude, lon: c.longitude };
-                    msg.textContent = 'Marche tout droit dans la direction où tu pointes le téléphone.';
+                    msg.textContent = 'Marcher tout droit dans la direction où pointe le téléphone.';
                 } else {
                     live.textContent = 'Attente d\'un point precis (±'
                         + (c.accuracy != null ? Math.round(c.accuracy) : '?') + ' m)…';
@@ -3271,6 +3276,8 @@
         return nature === 'col' ? 'col'
              : nature === 'village' ? 'village'
              : nature === 'water' ? 'lac'
+             : nature === 'vallee' ? 'vallee'
+             : nature === 'grotte' ? 'grotte'
              : nature === 'river' ? 'river' : 'peak';
     }
     // Eclaircit une couleur hex (#rrggbb) vers un gris clair: version
@@ -3289,13 +3296,15 @@
     function _vsPeakDotCol(p) {
         var k = _vsKind(p && p.nature);
         var full = k === 'col' ? '#6f5f96' : k === 'village' ? '#b5342b'
-                 : k === 'lac' ? '#2f7fa0' : k === 'river' ? '#2f9a90' : '#8a5a2b';
+                 : k === 'lac' ? '#2f7fa0' : k === 'river' ? '#2f9a90'
+                 : k === 'vallee' ? '#5f7f4e' : k === 'grotte' ? '#4d4d57' : '#8a5a2b';
         return (p && p.visible) ? full: _vsPale(full);
     }
     function _vsPeakGlyph(nature) {
         var k = _vsKind(nature);
         return k === 'col' ? '∨' : k === 'village' ? '⌂'
-             : k === 'lac' ? '≈' : k === 'river' ? '~' : '▲';
+             : k === 'lac' ? '≈' : k === 'river' ? '~'
+             : k === 'vallee' ? '∪' : k === 'grotte' ? '∩' : '▲';
     }
     function _vsPtCol(kind, dist, R) {
         var t = Math.max(0, Math.min(1, (dist || 0) / (R || 1)));
@@ -3312,6 +3321,10 @@
             return 'rgb(' + mix(47, 150) + ',' + mix(127, 186) + ',' + mix(176, 212) + ')';
         if (kind === 'river')     // turquoise
             return 'rgb(' + mix(38, 150) + ',' + mix(150, 200) + ',' + mix(150, 198) + ')';
+        if (kind === 'vallee')    // vert mousse
+            return 'rgb(' + mix(95, 165) + ',' + mix(127, 180) + ',' + mix(78, 160) + ')';
+        if (kind === 'grotte')    // gris anthracite
+            return 'rgb(' + mix(77, 160) + ',' + mix(77, 160) + ',' + mix(87, 168) + ')';
         return 'rgb(' + mix(20, 150) + ',' + mix(150, 182) + ',' + mix(60, 172) + ')';
     }
     function _vsPtR(dist, R) {
@@ -3348,7 +3361,7 @@
         // (sommets / cols / villages / lacs / patrimoine / mes points).
         // Etat memorise en localStorage. catShow[k] === false -> masque.
         var catShow = { peak: true, col: true, village: true, lac: true,
-                        river: true, patri: true, cible: true };
+                        river: true, vallee: true, grotte: true, patri: true, cible: true };
         try {
             var _cs = JSON.parse(localStorage.getItem('pwaVScamCats') || '{}');
             Object.keys(catShow).forEach(function(k) {
@@ -3378,7 +3391,7 @@
         // Compte les elements visibles par categorie, INDEPENDAMMENT du filtre
         // (pour afficher "Sommets 12" meme si la categorie est masquee).
         function catCounts() {
-            var c = { peak: 0, col: 0, village: 0, lac: 0, river: 0, patri: 0, cible: 0 };
+            var c = { peak: 0, col: 0, village: 0, lac: 0, river: 0, vallee: 0, grotte: 0, patri: 0, cible: 0 };
             (res.peaks || []).forEach(function(p) { if (p.visible) c[_vsKind(p.nature)]++; });
             (res.patrimoine || []).forEach(function(p) { if (p.visible) c.patri++; });
             (res.targets || []).forEach(function(t) { if (t.visible) c.cible++; });
@@ -3407,36 +3420,36 @@
         hud.id = 'pwaCamHud';
         hud.style.cssText = 'position:absolute;top:0;left:0;right:0;z-index:20;'
             + 'display:flex;align-items:center;gap:10px;padding:8px 12px;color:#fff;'
-            + 'background:linear-gradient(rgba(0,0,0,0.55),rgba(0,0,0,0));font:600 14px Segoe UI;';
+            + 'background:linear-gradient(rgba(0,0,0,0.55),rgba(0,0,0,0));font:600 14px var(--sans,Segoe UI,sans-serif);';
         hud.innerHTML = '<span id="pwaCamCap">Cap —</span>'
             + '<span id="pwaCamOff" style="font-weight:400;font-size:11px;opacity:0.9;'
-            + 'display:none;background:rgba(255,255,255,0.15);padding:2px 6px;border-radius:4px;"></span>'
-            + '<button id="pwaCamMin" title="Decaler -1deg" style="background:rgba(255,255,255,0.15);'
-            + 'color:#fff;border:1px solid rgba(255,255,255,0.35);border-radius:6px;padding:4px 8px;'
-            + 'cursor:pointer;font:600 12px Segoe UI;">−1°</button>'
-            + '<button id="pwaCamPlus" title="Decaler +1deg" style="background:rgba(255,255,255,0.15);'
-            + 'color:#fff;border:1px solid rgba(255,255,255,0.35);border-radius:6px;padding:4px 8px;'
-            + 'cursor:pointer;font:600 12px Segoe UI;">+1°</button>'
+            + 'display:none;background:rgba(255,255,255,0.16);padding:2px 6px;border-radius:4px;"></span>'
+            + '<button id="pwaCamMin" title="Decaler -1deg" style="background:rgba(255,255,255,0.16);'
+            + 'color:#fff;border:1px solid rgba(255,255,255,0.4);border-radius:6px;padding:4px 8px;'
+            + 'cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">−1°</button>'
+            + '<button id="pwaCamPlus" title="Decaler +1deg" style="background:rgba(255,255,255,0.16);'
+            + 'color:#fff;border:1px solid rgba(255,255,255,0.4);border-radius:6px;padding:4px 8px;'
+            + 'cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">+1°</button>'
             + '<span id="pwaCamHudSpacer" style="flex:1"></span>'
             + '<button id="pwaCamRelief" title="Superposer la silhouette du relief calcule" '
-            + 'style="background:rgba(255,100,180,0.2);color:#fff;border:1px solid rgba(255,100,180,0.5);'
-            + 'border-radius:6px;padding:6px 10px;cursor:pointer;font:600 12px Segoe UI;">Relief</button>'
+            + 'style="background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.4);'
+            + 'border-radius:6px;padding:6px 10px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Relief</button>'
             + '<button id="pwaCamAuto" title="Affiner automatiquement le cap en comparant la silhouette MNT aux contours du paysage reel (detection du sky/relief)" '
-            + 'style="background:rgba(120,200,140,0.22);color:#fff;border:1px solid rgba(120,200,140,0.55);'
-            + 'border-radius:6px;padding:6px 10px;cursor:pointer;font:600 12px Segoe UI;">Affiner</button>'
-            + '<button id="pwaCamCal" style="background:rgba(255,255,255,0.18);color:#fff;'
+            + 'style="background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.4);'
+            + 'border-radius:6px;padding:6px 10px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Affiner</button>'
+            + '<button id="pwaCamCal" style="background:rgba(255,255,255,0.16);color:#fff;'
             + 'border:1px solid rgba(255,255,255,0.4);border-radius:6px;padding:6px 10px;'
-            + 'cursor:pointer;font:600 12px Segoe UI;">Calibrer</button>'
+            + 'cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Calibrer</button>'
             + '<button id="pwaCamXR" title="Mode AR stabilise (Android Chrome)" '
-            + 'style="display:none;background:#1e3a5f;color:#fff;border:1px solid #3a6ea5;'
-            + 'border-radius:6px;padding:6px 10px;cursor:pointer;font:600 12px Segoe UI;">AR</button>'
+            + 'style="display:none;background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.4);'
+            + 'border-radius:6px;padding:6px 10px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">AR</button>'
             + '<button id="pwaCamCat" title="Choisir les categories de reperes affichees" '
-            + 'style="background:rgba(255,255,255,0.18);color:#fff;'
+            + 'style="background:rgba(255,255,255,0.16);color:#fff;'
             + 'border:1px solid rgba(255,255,255,0.4);border-radius:6px;padding:6px 10px;'
-            + 'cursor:pointer;font:600 12px Segoe UI;">Filtres</button>'
-            + '<button id="pwaCamList" style="background:rgba(255,255,255,0.18);color:#fff;'
+            + 'cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Filtres</button>'
+            + '<button id="pwaCamList" style="background:rgba(255,255,255,0.16);color:#fff;'
             + 'border:1px solid rgba(255,255,255,0.4);border-radius:6px;padding:6px 10px;'
-            + 'cursor:pointer;font:600 12px Segoe UI;">Liste</button>'
+            + 'cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Liste</button>'
             + '<button id="pwaCamPhoto" title="Prendre une photo de la vue" '
             + 'style="background:#fff;color:#1a2530;border:none;border-radius:50%;'
             + 'width:36px;height:36px;cursor:pointer;padding:0;'
@@ -3447,13 +3460,13 @@
             + '<path d="M 4 7 L 8 7 L 9.5 5 L 14.5 5 L 16 7 L 20 7 Q 21 7 21 8 L 21 18 '
             + 'Q 21 19 20 19 L 4 19 Q 3 19 3 18 L 3 8 Q 3 7 4 7 Z"/>'
             + '<circle cx="12" cy="13" r="3.5"/></svg></button>'
-            + '<button id="pwaCamX" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;'
-            + 'border-radius:6px;padding:6px 12px;cursor:pointer;font:600 12px Segoe UI;">Fermer</button>';
+            + '<button id="pwaCamX" style="background:#fff;color:#262330;border:1px solid #aeb4b2;'
+            + 'border-radius:6px;padding:6px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Fermer</button>';
         var manual = document.createElement('div');
         manual.style.cssText = 'position:absolute;top:46px;left:0;right:0;display:none;'
             + 'z-index:10;padding:6px 12px;color:#fff;background:rgba(0,0,0,0.4);'
-            + 'font:600 11px Segoe UI;';
-        manual.innerHTML = 'Boussole indisponible — direction manuelle: '
+            + 'font:600 11px var(--sans,Segoe UI,sans-serif);';
+        manual.innerHTML = 'Boussole indisponible, direction manuelle : '
             + '<span id="pwaCamMv">0</span>°<br>'
             + '<input type="range" id="pwaCamM" min="0" max="359" value="0" style="width:100%;">';
         var list = document.createElement('div');
@@ -3463,7 +3476,7 @@
         // Mini-carte: vraie carte Leaflet (tuiles OSM/OpenTopo) + perimetre
         // de visibilite + points visibles + overlay canvas pour FOV/Nord.
         var miniMap = document.createElement('div');
-        miniMap.title = 'Tape un point que tu vois pour caler le cap dessus';
+        miniMap.title = 'Toucher un point visible pour caler le cap dessus';
         // z-index:3 : la mini-carte reste au-dessus du flux camera/overlay
         // mais PASSE DERRIERE tous les panneaux/menus (manual 10, list 10,
         // calibPane 4, modal Calibrer 12, marche GPS 12, hud 20) pour ne
@@ -3509,7 +3522,7 @@
         var calibPane = document.createElement('div');
         calibPane.id = 'pwaCamCalibPane';
         calibPane.style.cssText = 'position:absolute;left:155px;right:0;bottom:0;'
-            + 'background:linear-gradient(rgba(0,0,0,0),rgba(168,58,138,0.88));'
+            + 'background:linear-gradient(rgba(0,0,0,0),rgba(20,18,28,0.88));'
             + 'color:#fff;padding:14px 16px 16px;font:13px Segoe UI;display:none;'
             + 'z-index:4;';
         ov.appendChild(video); ov.appendChild(canvas); ov.appendChild(hud);
@@ -3594,7 +3607,54 @@
         function applyOffset() {
             heading = ((rawHeading + headingOffset) % 360 + 360) % 360;
         }
-        var hfov = 63;                                   // champ camera arriere ~estime
+        var hfov = 63;                                   // champ camera arriere ~estime (repli)
+        // CHAMP REEL A L'ECRAN (2026-12-05). L'image de la camera est affichee en "cover" : elle
+        // est agrandie puis rognee pour remplir l'ecran. Le champ visible en largeur depend donc
+        // de la forme du flux video et de celle de l'ecran ; en portrait il est bien plus etroit
+        // que 63 deg. On le calcule a partir du champ du GRAND cote du capteur (objectif principal
+        // d'un telephone, environ 26 mm equivalent) et des dimensions reelles du flux.
+        var HFOV_GRAND_COTE = 68, hfovFlux = 0;
+        // facteur de focale appris par le calage sur l'horizon (1 = objectif suppose), et
+        // correction d'inclinaison (deg) ajoutee a celle du capteur
+        var focaleCor = 1, pitchOff = 0;
+        try {
+            var _fc = parseFloat(localStorage.getItem('pwaVScamFocale'));
+            if (isFinite(_fc) && _fc >= 0.7 && _fc <= 1.5) focaleCor = _fc;
+        } catch(_e) {}
+        function majChamp() {
+            if (typeof xrSession !== 'undefined' && xrSession) return;   // ARCore donne son propre champ
+            var vw = video.videoWidth, vh = video.videoHeight, cw = ov.clientWidth, ch = ov.clientHeight;
+            if (!vw || !vh || !cw || !ch) return;
+            var fFlux = (Math.max(vw, vh) / 2) / Math.tan((HFOV_GRAND_COTE / 2) * Math.PI / 180) * focaleCor;
+            var ech = Math.max(cw / vw, ch / vh);
+            hfov = 2 * Math.atan((cw / 2) / (fFlux * ech)) * 180 / Math.PI;
+            hfovFlux = 2 * Math.atan((vw / 2) / fFlux) * 180 / Math.PI;
+            try { ov.setAttribute('data-champ', hfov.toFixed(1)); } catch(_e) {}
+        }
+        // le flux video n'annonce ses dimensions qu'apres son demarrage, et elles changent quand
+        // le telephone pivote : on recalcule alors le champ et on redessine
+        ['loadedmetadata', 'resize'].forEach(function(evn) {
+            video.addEventListener(evn, function() { majChamp(); try { schedule(); } catch(_e) {} });
+        });
+        // Cap des dernieres secondes, pour caler sur une visee stable et non sur l'instant du toucher.
+        var capsRecents = [];
+        var capsTimer = setInterval(function() {
+            if (dead) { clearInterval(capsTimer); return; }
+            if (!haveHeading) return;
+            capsRecents.push([Date.now(), rawHeading]);
+            if (capsRecents.length > 40) capsRecents.shift();
+        }, 60);
+        // moyenne circulaire du cap entre 1 s et 0,15 s AVANT maintenant (le toucher fait bouger
+        // le telephone : on ecarte le dernier instant). Repli : le cap courant.
+        function capStable() {
+            var t = Date.now(), sx = 0, sy = 0, nb = 0;
+            capsRecents.forEach(function(c) {
+                if (t - c[0] > 1000 || t - c[0] < 150) return;
+                sx += Math.cos(c[1] * Math.PI / 180); sy += Math.sin(c[1] * Math.PI / 180); nb++;
+            });
+            if (nb < 4) return rawHeading;
+            return (Math.atan2(sy, sx) * 180 / Math.PI + 360) % 360;
+        }
         function sizeCanvas() {
             canvas.width = ov.clientWidth; canvas.height = ov.clientHeight;
         }
@@ -3618,13 +3678,24 @@
             col:     ['#9a86c8', '#5f5286'],   // violet ardoise
             village: ['#d9544a', '#9c2e25'],   // rouge brique
             lac:     ['#5aa8d8', '#2c6f9e'],   // bleu
-            river:   ['#48bcbc', '#1c7575']    // turquoise
+            river:   ['#48bcbc', '#1c7575'],   // turquoise
+            vallee:  ['#7fa06a', '#44603a'],   // vert mousse
+            grotte:  ['#7d7d8a', '#3a3a44']    // gris anthracite
         };
         // 9 pictogrammes: sommet + 7 patrimoine + cible.
         // Chaque entree : white = Path2D fill blanc, dark = Path2D fill couleur kind
         // (pour les ouvertures, meurtrieres, etc.)
         function P(d) { return new Path2D(d); }
         var PICTOS = {
+            // vallee : un V ouvert ; grotte : une arche et son ouverture
+            vallee: {
+                white: P('M -6.5 -12.5 L -3.6 -12.5 L 0 -6.4 L 3.6 -12.5 L 6.5 -12.5 L 0 -2 Z'),
+                dark:  P('M -0.9 -3.6 L 0 -2 L 0.9 -3.6 Z')
+            },
+            grotte: {
+                white: P('M -6 -2 L -6 -8 Q -6 -13 0 -13 Q 6 -13 6 -8 L 6 -2 Z'),
+                dark:  P('M -2.8 -2 L -2.8 -6.5 Q -2.8 -9.4 0 -9.4 Q 2.8 -9.4 2.8 -6.5 L 2.8 -2 Z')
+            },
             peak: {
                 white: P('M -6 -2 L 0 -13 L 6 -2 Z'),
                 dark:  P('M -1.6 -7 L 0 -13 L 1.6 -7 L 1.2 -6 L -1.2 -6 Z')
@@ -3736,6 +3807,8 @@
             else if (kind === 'village') { pinKind = 'village'; pictoKey = 'village'; }
             else if (kind === 'lac') { pinKind = 'lac'; pictoKey = 'lac'; }
             else if (kind === 'river') { pinKind = 'river'; pictoKey = 'river'; }
+            else if (kind === 'vallee') { pinKind = 'vallee'; pictoKey = 'vallee'; }
+            else if (kind === 'grotte') { pinKind = 'grotte'; pictoKey = 'grotte'; }
             else { pinKind = 'peak'; pictoKey = 'peak'; }
             var picto = PICTOS[pictoKey] || PICTOS['patri-fouille'];
             var pinPair = PIN_COLORS[pinKind] || PIN_COLORS.cible;
@@ -3844,7 +3917,7 @@
             g.fillStyle = grd;
             roundRect(g, bx, by, totalW, hh, 12);
             g.fill();
-            g.strokeStyle = 'rgba(255,255,255,0.18)';
+            g.strokeStyle = 'rgba(255,255,255,0.16)';
             g.lineWidth = 1;
             roundRect(g, bx + 0.5, by + 0.5, totalW - 1, hh - 1, 11.5);
             g.stroke();
@@ -3884,6 +3957,13 @@
         try {
             var _rz = parseFloat(localStorage.getItem('pwaVScamReliefZoom'));
             if (isFinite(_rz) && _rz >= 0.4 && _rz <= 1.8) reliefZoom = _rz;
+            // le champ est desormais calcule (majChamp) : un zoom regle pour compenser l'ancien
+            // champ fixe de 63 deg fausserait le nouveau -> remis a 1 une seule fois
+            if (localStorage.getItem('pwaVScamChampV2') !== '1') {
+                reliefZoom = 1;
+                localStorage.removeItem('pwaVScamReliefZoom');
+                localStorage.setItem('pwaVScamChampV2', '1');
+            }
             var _rv = parseFloat(localStorage.getItem('pwaVScamReliefVOff'));
             if (isFinite(_rv)) reliefVOff = Math.max(-0.35, Math.min(0.35, _rv));
         } catch(_e) {}
@@ -4019,6 +4099,7 @@
             if (dead) return;
             var W = canvas.width, H = canvas.height, g = canvas.getContext('2d');
             g.clearRect(0, 0, W, H);
+            majChamp();
             // f, cyW et halfFov integrent le calage du relief (zoom + decalage
             // vertical) : la silhouette ET les marqueurs / horizon / reperes
             // cardinaux le suivent. cyH reste le vrai centre ecran (reticule).
@@ -4176,7 +4257,9 @@
                     : (it.kind === 'col') ? '#b9a6e0'
                     : (it.kind === 'village') ? '#e8685a'
                     : (it.kind === 'lac') ? '#5ac8ee'
-                    : (it.kind === 'river') ? '#5fd6cc' : '#88c0d0';
+                    : (it.kind === 'river') ? '#5fd6cc'
+                    : (it.kind === 'vallee') ? '#9cc486'
+                    : (it.kind === 'grotte') ? '#b4b4c0' : '#88c0d0';
                 var mk = L.circleMarker([it.lat, it.lon], {
                     radius: 3.5, color: '#000', fillColor: col,
                     fillOpacity: 1, weight: 1, interactive: false
@@ -4423,7 +4506,7 @@
                 it.lat.toFixed(5) + ', ' + it.lon.toFixed(5));
             h += '<button id="pwaCamItemAim" style="width:100%;margin-top:11px;'
                 + 'background:#fff;color:#1a2530;border:none;border-radius:7px;'
-                + 'padding:9px;cursor:pointer;font:700 12px Segoe UI;">'
+                + 'padding:9px;cursor:pointer;font:700 12px var(--sans,Segoe UI,sans-serif);">'
                 + 'Caler le cap sur ce repère</button>';
             d.innerHTML = h;
             ov.appendChild(d);
@@ -4547,7 +4630,7 @@
             if (pComputed != null) {
                 var p = Math.max(-45, Math.min(45, pComputed));
                 smPitch = (smPitch == null) ? p: smPitch * (1 - SMOOTH_PITCH) + p * SMOOTH_PITCH;
-                pitch = smPitch;
+                pitch = smPitch + pitchOff;
             }
             if (hd == null) { tick(); return; }
             haveHeading = true;
@@ -4583,6 +4666,7 @@
             // Si pas de cap apres 3 s -> direction manuelle
             setTimeout(function() {
                 if (!haveHeading && !dead) {
+                    manual.style.top = Math.max(46, hud.offsetHeight) + 'px';
                     manual.style.display = 'block';
                     var mr = manual.querySelector('#pwaCamM'), mv = manual.querySelector('#pwaCamMv');
                     mr.oninput = function() { mv.textContent = mr.value; setHeading(parseInt(mr.value, 10) || 0); };
@@ -4622,6 +4706,8 @@
             { k: 'village', label: 'Villages',       gl: '⌂', col: '#d9544a' },
             { k: 'lac',     label: 'Lacs',           gl: '≈', col: '#5aa8d8' },
             { k: 'river',   label: 'Rivières',       gl: '~', col: '#48bcbc' },
+            { k: 'vallee',  label: 'Vallées / versants', gl: '∪', col: '#7fa06a' },
+            { k: 'grotte',  label: 'Grottes',        gl: '∩', col: '#7d7d8a' },
             { k: 'patri',   label: 'Patrimoine',     gl: '◆', col: '#e0458f' },
             { k: 'cible',   label: 'Mes points',     gl: '●', col: '#2e9e54' }
         ];
@@ -4815,104 +4901,186 @@
             showRelief = !showRelief;
             var b = hud.querySelector('#pwaCamRelief');
             b.style.background = showRelief
-                ? 'rgba(255,100,180,0.65)' : 'rgba(255,100,180,0.2)';
+                ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.16)';
             schedule();
         };
         // Affinage automatique: capture une frame, detecte le sky/relief
         // par gradient vertical, et trouve le decalage en pixels qui aligne
         // au mieux la silhouette MNT sur les contours reels.
-        function autoRefine() {
-            if (xrSession) return { err: 'Affiner non dispo en mode AR (camera prise par ARCore)' };
-            if (calibAz != null) return { err: 'Valide d\'abord le calage perspective' };
-            if (!res.rayProf || !res.rayProf.length) return { err: 'Pas de viewshed' };
-            if (!res.rayProf[0].maxAng) return { err: 'Affiner indisponible sur une vue enregistree (donnees allegees)' };
-            if (!video.videoWidth || !video.videoHeight) return { err: 'Camera pas prete' };
-            var SW = 200, SH = 110;
-            var tmp = document.createElement('canvas');
-            tmp.width = SW; tmp.height = SH;
-            var tctx = tmp.getContext('2d');
-            try { tctx.drawImage(video, 0, 0, SW, SH); }
-            catch(_e) { return { err: 'Capture camera impossible' }; }
-            var img = tctx.getImageData(0, 0, SW, SH).data;
-            // Detection: pour chaque colonne, y du gradient vertical max
-            // (luminosite au-dessus - en-dessous, positif a la limite ciel/relief)
-            var detected = new Array(SW), gradVal = new Array(SW), maxG = 0;
-            for (var x = 0; x < SW; x++) {
-                var bestG = -Infinity, bestY = -1;
-                for (var y = 6; y < SH - 6; y++) {
-                    var above = 0, below = 0;
-                    for (var dy = 1; dy <= 5; dy++) {
-                        var iA = ((y - dy) * SW + x) * 4;
-                        var iB = ((y + dy) * SW + x) * 4;
-                        above += img[iA] + img[iA + 1] + img[iA + 2];
-                        below += img[iB] + img[iB + 1] + img[iB + 2];
-                    }
-                    var gv = above - below;
-                    if (gv > bestG) { bestG = gv; bestY = y; }
+        // CALAGE AUTOMATIQUE SUR L'HORIZON (2026-12-05). La ligne de ciel calculee (rayProf, et
+        // l'horizon au-dela du rayon) est recherchee dans l'image de la camera. On en tire d'un
+        // coup la correction de cap, celle d'inclinaison et le champ reel de l'objectif.
+        // Il tourne seul toutes les 2,5 s tant que la ligne de ciel est lisible ; sinon la
+        // boussole reste seule en service. Le bouton "Affiner" le declenche a la demande.
+        var cielTab = null;   // angle de la ligne de ciel tous les 0,25 deg (null hors secteur)
+        function tableCiel() {
+            if (cielTab) return cielTab;
+            var rp = (res.rayProf || []).filter(function(q) { return q.sky; })
+                .map(function(q) { return [q.bearing, q.sky.ang > -89 ? q.sky.ang : -5]; });
+            if (rp.length < 3) return null;
+            rp.sort(function(a, b) { return a[0] - b[0]; });
+            var far = (res.farSky || []).slice().sort(function(a, b) { return a.bearing - b.bearing; });
+            function interp(tab, az, cle, val) {
+                // interpolation lineaire entre les deux voisins en azimut ; null si le trou depasse 6 deg
+                var n = tab.length, lo = 0, hi = n - 1, m;
+                if (az <= cle(tab[0]) || az >= cle(tab[n - 1])) {
+                    var a0 = cle(tab[n - 1]) - 360, a1 = cle(tab[0]);
+                    var azz = az >= cle(tab[n - 1]) ? az - 360 : az;
+                    if (a1 - a0 > 6) return (Math.min(Math.abs(azz - a0), Math.abs(azz - a1)) < 1.5) ? (Math.abs(azz - a0) < Math.abs(azz - a1) ? val(tab[n - 1]) : val(tab[0])) : null;
+                    return val(tab[n - 1]) + (val(tab[0]) - val(tab[n - 1])) * (azz - a0) / ((a1 - a0) || 1);
                 }
-                detected[x] = bestY; gradVal[x] = bestG;
-                if (bestG > maxG) maxG = bestG;
+                while (hi - lo > 1) { m = (lo + hi) >> 1; if (cle(tab[m]) <= az) lo = m; else hi = m; }
+                var d = cle(tab[hi]) - cle(tab[lo]);
+                if (d > 6) return null;
+                return val(tab[lo]) + (val(tab[hi]) - val(tab[lo])) * (az - cle(tab[lo])) / (d || 1);
             }
-            // Seuil: on ne garde que les colonnes a gradient marque (>40% du max)
-            var thresh = Math.max(maxG * 0.4, 200);
-            var nKept = 0;
-            for (var xx = 0; xx < SW; xx++) {
-                if (gradVal[xx] < thresh) detected[xx] = null;
-                else nKept++;
-            }
-            if (nKept < 25) return { err: 'Pas d\'horizon clair (gradient faible)' };
-            // Silhouette synthetique aux memes colonnes, au cap actuel
-            var fxPx = (SW / 2) / Math.tan((hfov / 2) * Math.PI / 180);
-            var synthY = new Array(SW);
-            var rp = res.rayProf;
-            for (var xs = 0; xs < SW; xs++) {
-                var aOff = Math.atan2(xs - SW / 2, fxPx) * 180 / Math.PI;
-                var az = ((heading + aOff) % 360 + 360) % 360;
-                var best = null, bd = 999;
-                for (var ri = 0; ri < rp.length; ri++) {
-                    var dd = Math.abs(((rp[ri].bearing - az + 540) % 360) - 180);
-                    if (dd < bd) { bd = dd; best = rp[ri]; }
+            var t = new Array(1440);
+            for (var k = 0; k < 1440; k++) {
+                var az = k * 0.25;
+                var v = interp(rp, az, function(q) { return q[0]; }, function(q) { return q[1]; });
+                if (v != null && far.length > 2) {
+                    var fv = interp(far, az, function(q) { return q.bearing; }, function(q) { return q.ang; });
+                    if (fv != null && fv > v) v = fv;
                 }
-                if (best && best.sky && best.sky.ang > -89) {
-                    synthY[xs] = SH / 2
-                        - fxPx * Math.tan((best.sky.ang - pitch) * Math.PI / 180);
-                } else synthY[xs] = null;
+                t[k] = v;
             }
-            // Recherche du decalage en pixels minimisant l'erreur quadratique
-            var bestShift = 0, bestErr = Infinity, bestN = 0;
-            var maxDx = Math.round(SW * 0.4);
-            for (var dx = -maxDx; dx <= maxDx; dx++) {
-                var sumSq = 0, cnt = 0;
-                for (var x2 = 0; x2 < SW; x2++) {
-                    if (detected[x2] == null) continue;
-                    var xss = x2 + dx;
-                    if (xss < 0 || xss >= SW || synthY[xss] == null) continue;
-                    var e = synthY[xss] - detected[x2];
-                    sumSq += e * e; cnt++;
-                }
-                if (cnt < 20) continue;
-                var avg = sumSq / cnt;
-                if (avg < bestErr) { bestErr = avg; bestShift = dx; bestN = cnt; }
-            }
-            if (bestErr === Infinity) return { err: 'Pas de correspondance' };
-            // Qualite: MSE doit etre raisonnable (sinon faux match)
-            if (bestErr > 300) return { err: 'Match peu fiable (silhouette tres differente du reel)' };
-            var deltaDeg = Math.atan2(bestShift, fxPx) * 180 / Math.PI;
-            // bestShift > 0 -> synth doit decaler droite, donc heading_reel > heading
-            // -> on AJOUTE deltaDeg a l'offset.
-            headingOffset = ((headingOffset + deltaDeg + 540) % 360) - 180;
-            saveOff(); applyOffset(); tick();
-            return { delta: deltaDeg, cols: bestN, mse: bestErr };
+            cielTab = t;
+            return t;
         }
+        function calageHorizon(doux) {
+            if (xrSession) return { err: 'Calage indisponible en mode AR (camera prise par ARCore)' };
+            if (calibAz != null) return { err: 'Valider d\'abord le calage en cours' };
+            if (!haveHeading) return { err: 'Pas de cap' };
+            var ciel = tableCiel();
+            if (!ciel) return { err: 'Pas de ligne de ciel calculee' };
+            var vw = video.videoWidth, vh = video.videoHeight;
+            if (!vw || !vh) return { err: 'Camera pas prete' };
+            var SW = vw >= vh ? 240 : 180, SH = Math.round(SW * vh / vw);
+            var tmp = document.createElement('canvas'); tmp.width = SW; tmp.height = SH;
+            var tctx = tmp.getContext('2d', { willReadFrequently: true });
+            try { tctx.drawImage(video, 0, 0, SW, SH); } catch(_e) { return { err: 'Capture camera impossible' }; }
+            var img;
+            try { img = tctx.getImageData(0, 0, SW, SH).data; } catch(_e2) { return { err: 'Capture camera impossible' }; }
+            // 1. ligne de ciel de l'image : par colonne, la transition clair (ciel) -> sombre (relief) la plus nette
+            var lum = new Float32Array(SW * SH), x, y;
+            for (y = 0; y < SH; y++) for (x = 0; x < SW; x++) {
+                var ii = (y * SW + x) * 4;
+                // le bleu compte davantage : un ciel bleu se detache d'un relief vert ou gris
+                lum[y * SW + x] = 0.25 * img[ii] + 0.35 * img[ii + 1] + 0.4 * img[ii + 2];
+            }
+            var det = new Float32Array(SW), ok = new Uint8Array(SW), force = new Float32Array(SW), fmax = 0, K = 4;
+            for (x = 0; x < SW; x++) {
+                var bg = -1e9, by = -1;
+                for (y = K + 1; y < SH - K - 1; y++) {
+                    var au = 0, bas = 0;
+                    for (var dy = 1; dy <= K; dy++) { au += lum[(y - dy) * SW + x]; bas += lum[(y + dy) * SW + x]; }
+                    var gv = au - bas;
+                    if (gv > bg) { bg = gv; by = y; }
+                }
+                det[x] = by; force[x] = bg; if (bg > fmax) fmax = bg;
+            }
+            var nOk = 0, seuil = Math.max(fmax * 0.35, 60);
+            for (x = 0; x < SW; x++) { if (force[x] >= seuil) { ok[x] = 1; nOk++; } }
+            if (nOk < SW * 0.4) return { err: 'Ligne de ciel non lisible dans l\'image' };
+            // 2. recherche : cap (autour de la boussole), focale ; l'inclinaison est la mediane des ecarts
+            var f0 = (Math.max(SW, SH) / 2) / Math.tan((HFOV_GRAND_COTE / 2) * Math.PI / 180);
+            var D2 = Math.PI / 180, cx0 = SW / 2, cy0 = SH / 2;
+            var ecarts = new Float32Array(SW);
+            function essai(cap, z) {
+                var f = f0 * z, n = 0, ymin = 1e9, ymax = -1e9;
+                for (var xi = 0; xi < SW; xi++) {
+                    if (!ok[xi]) continue;
+                    var da = Math.atan2(xi - cx0, f);
+                    var az = ((cap + da / D2) % 360 + 360) % 360;
+                    var e = ciel[Math.round(az * 4) % 1440];
+                    if (e == null) continue;
+                    // projection stenope : la hauteur a l'image croit en 1/cos de l'ecart d'azimut
+                    var ys = cy0 - f * Math.tan((e - pitch) * D2) / Math.cos(da);
+                    ecarts[n++] = det[xi] - ys;
+                    if (ys < ymin) ymin = ys; if (ys > ymax) ymax = ys;
+                }
+                if (n < SW * 0.35) return null;
+                var tri = Array.prototype.slice.call(ecarts, 0, n).sort(function(a, b) { return a - b; });
+                var med = tri[n >> 1], som = 0;
+                for (var q = 0; q < n; q++) som += Math.min(12, Math.abs(tri[q] - med));
+                return { cout: som / n, dv: med, n: n, amp: ymax - ymin, f: f };
+            }
+            var capBase = heading, best = null, costs = [], dh, z, r;
+            for (z = 0.8; z <= 1.31; z += 0.1) {
+                for (dh = -25; dh <= 25; dh += 0.5) {
+                    r = essai(capBase + dh, z);
+                    if (!r) continue;
+                    costs.push([dh, r.cout]);
+                    if (!best || r.cout < best.cout) { best = r; best.dh = dh; best.z = z; }
+                }
+            }
+            if (!best) return { err: 'Pas de correspondance avec le relief calcule' };
+            var fin = best;
+            for (z = best.z - 0.08; z <= best.z + 0.081; z += 0.02) {
+                for (dh = best.dh - 0.6; dh <= best.dh + 0.61; dh += 0.1) {
+                    r = essai(capBase + dh, z);
+                    if (r && r.cout < fin.cout) { fin = r; fin.dh = dh; fin.z = z; }
+                }
+            }
+            // 3. confiance : ecart residuel faible, relief assez decoupe pour fixer le cap, et pas
+            //    d'autre cap (a plus de 4 deg) presque aussi bon
+            var pxDeg = fin.f * D2;                      // pixels par degre au centre
+            if (fin.cout > Math.max(1.6, 0.6 * pxDeg)) return { err: 'Correspondance peu fiable (ecart ' + (fin.cout / pxDeg).toFixed(1) + ' deg)' };
+            var rival = 1e9;
+            costs.forEach(function(c) { if (Math.abs(c[0] - fin.dh) > 4 && c[1] < rival) rival = c[1]; });
+            var decoupe = fin.amp > 2.5 * pxDeg && rival > fin.cout * 1.35 + 0.3;
+            var dPitch = Math.atan2(fin.dv, fin.f) / D2;
+            var gain = doux ? 0.6 : 1;
+            var out = { cols: fin.n, mse: fin.cout * fin.cout, ecartDeg: fin.cout / pxDeg, delta: 0, dPitch: dPitch * gain, focale: focaleCor, capSeul: !decoupe };
+            // l'inclinaison est toujours corrigeable (un horizon plat suffit)
+            pitchOff = Math.max(-25, Math.min(25, pitchOff + dPitch * gain));
+            if (smPitch != null) pitch = smPitch + pitchOff; else pitch += dPitch * gain;
+            if (decoupe) {
+                headingOffset = ((headingOffset + fin.dh * gain + 540) % 360) - 180;
+                out.delta = fin.dh * gain;
+                if (Math.abs(fin.z - focaleCor) > 0.015) {
+                    focaleCor = Math.max(0.7, Math.min(1.5, focaleCor + (fin.z - focaleCor) * gain));
+                    try { localStorage.setItem('pwaVScamFocale', focaleCor.toFixed(3)); } catch(_e3) {}
+                    out.focale = focaleCor;
+                    majChamp();
+                }
+            }
+            saveOff(); applyOffset(); tick();
+            return out;
+        }
+        function autoRefine() { return calageHorizon(false); }
+        // etat du calage automatique, discret, en bas a droite
+        var etatCal = document.createElement('div');
+        etatCal.style.cssText = 'position:absolute;right:10px;bottom:10px;z-index:3;pointer-events:none;'
+            + 'font:500 11px/1.3 var(--sans,Segoe UI,sans-serif);color:#fff;background:rgba(0,0,0,0.45);'
+            + 'padding:3px 9px;border-radius:10px;display:none;';
+        ov.appendChild(etatCal);
+        var calAutoN = 0, calAutoRate = 0;
+        var calAutoTimer = setInterval(function() {
+            if (dead) { clearInterval(calAutoTimer); return; }
+            if (xrSession || calibAz != null || !haveHeading || document.getElementById('pwaCamCalModal')) return;
+            var rc;
+            try { rc = calageHorizon(calAutoN > 0); } catch(_e) { rc = { err: 'erreur' }; }
+            if (rc && !rc.err) {
+                calAutoN++; calAutoRate = 0;
+                etatCal.textContent = rc.capSeul ? 'Inclinaison cal\u00E9e sur l\'horizon' : 'Cal\u00E9 sur l\'horizon';
+                etatCal.style.display = 'block';
+                try { ov.setAttribute('data-calage', JSON.stringify({ n: calAutoN, delta: +rc.delta.toFixed(2), dPitch: +rc.dPitch.toFixed(2), inclinaison: +pitchOff.toFixed(2), focale: +rc.focale.toFixed(3), ecart: +rc.ecartDeg.toFixed(2), capSeul: rc.capSeul })); } catch(_e2) {}
+            } else {
+                calAutoRate++;
+                if (calAutoRate >= 3) { etatCal.textContent = 'Horizon non lisible : boussole seule'; etatCal.style.display = 'block'; }
+                try { ov.setAttribute('data-calage-err', (rc && rc.err) || ''); } catch(_e4) {}
+            }
+        }, 2500);
         hud.querySelector('#pwaCamAuto').onclick = function() {
             var b = hud.querySelector('#pwaCamAuto');
             var oldBg = b.style.background;
-            b.style.background = 'rgba(120,200,140,0.65)';
+            b.style.background = 'rgba(255,255,255,0.42)';
             // Affiche le relief pendant l'affinage (utile pour voir le resultat)
             if (!showRelief) {
                 showRelief = true;
                 var br = hud.querySelector('#pwaCamRelief');
-                if (br) br.style.background = 'rgba(255,100,180,0.65)';
+                if (br) br.style.background = 'rgba(255,255,255,0.42)';
                 schedule();
             }
             setTimeout(function() {
@@ -4934,7 +5102,7 @@
             schedule();
             if (hud.querySelector('#pwaCamRelief')) {
                 hud.querySelector('#pwaCamRelief').style.background =
-                    showRelief ? 'rgba(255,100,180,0.65)' : 'rgba(255,100,180,0.2)';
+                    showRelief ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.16)';
             }
         }
         // Carte des points cardinaux pour un azimut.
@@ -4968,14 +5136,14 @@
             calibPane.style.display = 'block';
             var btnCss = 'background:rgba(255,255,255,0.2);color:#fff;'
                 + 'border:1px solid rgba(255,255,255,0.45);border-radius:6px;'
-                + 'padding:4px 12px;cursor:pointer;font:700 15px Segoe UI;line-height:1;';
+                + 'padding:4px 12px;cursor:pointer;font:700 15px var(--sans,Segoe UI,sans-serif);line-height:1;';
             calibPane.innerHTML = '<div style="font-weight:700;font-size:14px;'
                 + 'margin-bottom:6px;">Calage sur la perspective — azimut '
                 + '<span id="pwaCamCalibAz">' + _calibAzStr(calibAz) + '</span></div>'
                 + '<div style="font-size:12px;opacity:0.95;margin-bottom:8px;">'
-                + 'Tourne le téléphone pour que le RELIEF REEL epouse la '
-                + 'silhouette rose. Deplace la silhouette (curseur, fleches ou '
-                + 'tape la mini-carte) pour caler sur un relief plus reconnaissable.</div>'
+                + 'Tourner le téléphone pour que le relief réel épouse la '
+                + 'silhouette. Déplacer la silhouette (curseur, flèches ou '
+                + 'toucher sur la mini-carte) pour caler sur un relief plus reconnaissable.</div>'
                 + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">'
                 + '<button id="pwaCamCalibL" title="Tourner la silhouette vers la gauche" '
                 + 'style="' + btnCss + '">◄</button>'
@@ -4993,17 +5161,17 @@
                 + 'value="' + Math.round(reliefZoom * 100) + '" style="flex:1;"></div>'
                 + '<div style="display:flex;gap:8px;justify-content:flex-end;'
                 + 'flex-wrap:wrap;">'
-                + '<button id="pwaCamCalibRst" style="background:rgba(255,255,255,0.15);'
+                + '<button id="pwaCamCalibRst" style="background:rgba(255,255,255,0.16);'
                 + 'color:#fff;border:1px solid rgba(255,255,255,0.4);border-radius:6px;'
-                + 'padding:8px 12px;cursor:pointer;font:600 12px Segoe UI;'
+                + 'padding:8px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);'
                 + 'margin-right:auto;">Réinitialiser</button>'
-                + '<button id="pwaCamCalibX" style="background:rgba(255,255,255,0.18);'
+                + '<button id="pwaCamCalibX" style="background:rgba(255,255,255,0.16);'
                 + 'color:#fff;border:1px solid rgba(255,255,255,0.4);border-radius:6px;'
-                + 'padding:8px 14px;cursor:pointer;font:600 12px Segoe UI;">'
+                + 'padding:8px 14px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">'
                 + 'Annuler le calage</button>'
-                + '<button id="pwaCamCalibOk" style="background:#fff;color:#5a1a4a;'
+                + '<button id="pwaCamCalibOk" style="background:#fff;color:#262330;'
                 + 'border:none;border-radius:6px;padding:8px 14px;cursor:pointer;'
-                + 'font:700 13px Segoe UI;">✓ Caler ici</button></div>';
+                + 'font:700 13px var(--sans,Segoe UI,sans-serif);">✓ Caler ici</button></div>';
             calibPane.querySelector('#pwaCamCalibX').onclick = exitCalib;
             calibPane.querySelector('#pwaCamCalibOk').onclick = function() {
                 // headingOffset tel que (rawHeading + offset) % 360 = calibAz
@@ -5049,7 +5217,7 @@
             };
             // Etat visuel du bouton Relief: actif et verrouille en mode calage
             var b = hud.querySelector('#pwaCamRelief');
-            if (b) b.style.background = 'rgba(255,100,180,0.65)';
+            if (b) b.style.background = 'rgba(255,255,255,0.42)';
             schedule();
         }
         if (calibAz != null) enterCalib(calibAz);
@@ -5062,7 +5230,7 @@
             if (existing) { existing.remove(); return; }
             var cm = document.createElement('div');
             cm.id = 'pwaCamCalModal';
-            cm.style.cssText = 'position:absolute;inset:46px 0 0 0;background:rgba(0,0,0,0.78);'
+            cm.style.cssText = 'position:absolute;inset:' + Math.max(46, hud.offsetHeight) + 'px 0 0 0;background:rgba(0,0,0,0.78);'
                 + 'color:#fff;padding:10px 12px;overflow:auto;font:13px Segoe UI;z-index:12;';
             var sorted = items.slice().map(function(it) {
                 it._cof = ((it.bearing - rawHeading + 540) % 360) - 180; return it;
@@ -5078,34 +5246,31 @@
                 var sCol = sun.alt > 0 ? '#f5b800' : '#a98a3b';
                 sunRow = '<div id="pwaCamCalSun" class="pwaCamCalRow" '
                     + 'style="display:flex;gap:8px;align-items:center;padding:10px 4px;'
-                    + 'background:rgba(245,184,0,0.10);border:1px solid rgba(245,184,0,0.35);'
+                    + 'background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.28);'
                     + 'border-radius:6px;margin-bottom:6px;cursor:pointer;">'
-                    + '<span style="width:14px;color:' + sCol + ';font-size:16px;">☼</span>'
                     + '<span style="flex:1;"><b>Aligner sur le Soleil</b>'
-                    + '<div style="font-size:11px;opacity:0.85;">Pointe le téléphone '
-                    + 'vers le soleil et tape ici. Azimut calcule: '
+                    + '<div style="font-size:11px;opacity:0.85;">Pointer le téléphone '
+                    + 'vers le soleil et toucher ici. Azimut calculé : '
                     + sun.az.toFixed(1) + '° · hauteur '
                     + sun.alt.toFixed(1) + '°' + (sun.alt < 0 ? ' (sous l\'horizon)' : '')
                     + '</div></span></div>';
             }
             var northRow = '<div id="pwaCamCalNorth" class="pwaCamCalRow" '
                 + 'style="display:flex;gap:8px;align-items:center;padding:10px 4px;'
-                + 'background:rgba(80,160,220,0.10);border:1px solid rgba(80,160,220,0.35);'
+                + 'background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.28);'
                 + 'border-radius:6px;margin-bottom:6px;cursor:pointer;">'
-                + '<span style="width:14px;color:#5fb0e0;font-size:16px;">↑</span>'
                 + '<span style="flex:1;"><b>Pointer vers le Nord</b>'
-                + '<div style="font-size:11px;opacity:0.85;">Tiens le téléphone vers '
-                + 'le Nord (boussole, sens du soleil, app météo), puis tape ici.'
+                + '<div style="font-size:11px;opacity:0.85;">Tenir le téléphone vers '
+                + 'le Nord (boussole, sens du soleil), puis toucher ici.'
                 + '</div></span></div>';
             var walkRow = '<div id="pwaCamCalWalk" class="pwaCamCalRow" '
                 + 'style="display:flex;gap:8px;align-items:center;padding:10px 4px;'
-                + 'background:rgba(120,200,140,0.10);border:1px solid rgba(120,200,140,0.35);'
+                + 'background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.28);'
                 + 'border-radius:6px;margin-bottom:6px;cursor:pointer;">'
-                + '<span style="width:14px;color:#4caf50;font-size:16px;">⇢</span>'
-                + '<span style="flex:1;"><b>Estimer depuis ma position (marcher ~15 m)</b>'
-                + '<div style="font-size:11px;opacity:0.85;">Tiens le téléphone comme en AR '
-                + '(camera vers l\'avant) et marche en ligne droite. Le GPS deduit le cap '
-                + 'de la trajectoire — aucun repere ni soleil necessaire.'
+                + '<span style="flex:1;"><b>Estimer en marchant (environ 15 m)</b>'
+                + '<div style="font-size:11px;opacity:0.85;">Tenir le téléphone droit devant soi '
+                + '(caméra vers l\'avant) et marcher en ligne droite. Le GPS déduit le cap '
+                + 'de la trajectoire : aucun repère ni soleil nécessaire.'
                 + '</div></span></div>';
             // Calage sur la silhouette du relief calcule: disponible des que
             // la vue porte un viewshed (res.rayProf). Azimut = perspective de
@@ -5120,19 +5285,18 @@
                     : 'cap actuel';
                 viewRow = '<div id="pwaCamCalView" class="pwaCamCalRow" '
                     + 'style="display:flex;gap:8px;align-items:center;padding:10px 4px;'
-                    + 'background:rgba(232,69,143,0.12);border:1px solid rgba(232,69,143,0.45);'
+                    + 'background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.28);'
                     + 'border-radius:6px;margin-bottom:6px;cursor:pointer;">'
-                    + '<span style="width:14px;color:#e8458f;font-size:16px;">⛰</span>'
                     + '<span style="flex:1;"><b>Caler sur la silhouette du relief</b>'
-                    + '<div style="font-size:11px;opacity:0.85;">Superpose la '
-                    + 'silhouette rose du relief calcule (' + vAzTxt + ') et tourne '
-                    + 'le téléphone pour la faire coincider avec le relief reel.'
+                    + '<div style="font-size:11px;opacity:0.85;">Superposer la '
+                    + 'silhouette du relief calculé (' + vAzTxt + ') et tourner '
+                    + 'le téléphone pour la faire coïncider avec le relief réel.'
                     + '</div></span></div>';
             }
             cm.innerHTML = '<div style="font-weight:600;margin-bottom:6px;">'
                 + 'Calibrage du cap</div>'
                 + '<div style="font-size:11px;opacity:0.85;margin-bottom:8px;">'
-                + 'Plusieurs manieres au choix selon ce dont tu disposes.</div>'
+                + 'Plusieurs manières, au choix.</div>'
                 + viewRow + walkRow + northRow + sunRow
                 + (sorted.length ? '<div style="font-size:11px;opacity:0.7;margin:8px 0 4px;">'
                     + 'Reperes visibles (tries par proximite angulaire)</div>' : '')
@@ -5148,12 +5312,12 @@
                         + dTxt(it.dist) + ' · azimut ' + Math.round(it.bearing) + '°</span></div>';
                   }).join('') : '<div style="opacity:0.7;">Aucun element visible.</div>')
                 + '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">'
-                + '<button id="pwaCamCalReset" style="background:#7f1d1d;color:#fff;border:none;'
-                + 'border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px Segoe UI;">'
-                + 'Reinitialiser (offset 0°)</button>'
+                + '<button id="pwaCamCalReset" style="background:rgba(255,255,255,0.16);color:#fff;border:1px solid rgba(255,255,255,0.4);'
+                + 'border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">'
+                + 'Réinitialiser (décalage 0°)</button>'
                 + '<span style="flex:1"></span>'
-                + '<button id="pwaCamCalX" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;'
-                + 'border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px Segoe UI;">'
+                + '<button id="pwaCamCalX" style="background:#fff;color:#262330;border:1px solid #aeb4b2;'
+                + 'border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">'
                 + 'Annuler</button></div>';
             ov.appendChild(cm);
             function closeCal() { cm.remove(); }
@@ -5162,7 +5326,7 @@
                 headingOffset = 0; saveOff(); applyOffset(); tick(); closeCal();
             };
             function alignTo(targetAz) {
-                headingOffset = ((targetAz - rawHeading + 540) % 360) - 180;
+                headingOffset = ((targetAz - capStable() + 540) % 360) - 180;
                 saveOff(); applyOffset(); tick(); closeCal();
             }
             var nrow = cm.querySelector('#pwaCamCalNorth');
@@ -5291,11 +5455,11 @@
                 var hint = document.createElement('div');
                 hint.style.cssText = 'position:absolute;top:46px;left:50%;'
                     + 'transform:translateX(-50%);background:rgba(0,0,0,0.75);'
-                    + 'color:#fff;font:600 12px Segoe UI;padding:6px 10px;'
+                    + 'color:#fff;font:600 12px var(--sans,Segoe UI,sans-serif);padding:6px 10px;'
                     + 'border-radius:6px;z-index:3;max-width:90%;text-align:center;';
                 hint.textContent = (magCapNow != null)
-                    ? 'Mode AR — cale sur la boussole. Tape "Calibrer" pour affiner.'
-                    : 'Mode AR — pas de boussole: tape "Calibrer" et choisis Soleil ou Repere.';
+                    ? 'Mode AR : calé sur la boussole. « Calibrer » permet d\'affiner.'
+                    : 'Mode AR, sans boussole : ouvrir « Calibrer » et choisir Soleil ou Repère.';
                 ov.appendChild(hint);
                 setTimeout(function() { try { hint.remove(); } catch(_e) {} }, 6500);
                 var xrBtn = hud.querySelector('#pwaCamXR');
@@ -5469,13 +5633,16 @@
         var s = b[0][0], w = b[0][1], n = b[1][0], e = b[1][1];
         var bbox = s.toFixed(5) + ',' + w.toFixed(5) + ','
             + n.toFixed(5) + ',' + e.toFixed(5);
-        var q = '[out:json][timeout:25];('
+        var qPoints = '[out:json][timeout:25];('
             + 'node["natural"="peak"]["name"](' + bbox + ');'
             + 'node["natural"="volcano"]["name"](' + bbox + ');'
             + 'node["natural"="saddle"](' + bbox + ');'
             + 'node["mountain_pass"="yes"](' + bbox + ');'
             + 'node["place"~"^(town|village|hamlet)$"](' + bbox + ');'
             + 'node["natural"="water"]["name"](' + bbox + ');'
+            + 'node["natural"="cave_entrance"]["name"](' + bbox + ');'
+            + ');out;';
+        var qEaux = '[out:json][timeout:25];('
             + 'way["natural"="water"]["name"](' + bbox + ');'
             + 'way["waterway"~"^(river|stream|canal)$"]["name"](' + bbox + ');'
             + ');out geom;';
@@ -5505,17 +5672,26 @@
             for (var i = 0; i < geom.length; i++) { sla += geom[i].lat; slo += geom[i].lon; }
             return [sla / geom.length, slo / geom.length];
         };
-        function tryHost(idx) {
-            if (idx >= VS_OVERPASS.length) { fin([]); return; }
+        // Interroge les serveurs dans l'ordre (deux tours) ; rend la liste des elements, ou null.
+        function charge(qq, idx, suite) {
+            if (idx >= VS_OVERPASS.length * 2) { suite(null); return; }
             var ac = (typeof AbortController === 'function') ? new AbortController() : null;
             var to = setTimeout(function() { try { ac && ac.abort(); } catch(_e) {} }, 20000);
-            fetch(VS_OVERPASS[idx] + '?data=' + encodeURIComponent(q),
+            var suivant = function() { clearTimeout(to); setTimeout(function() { charge(qq, idx + 1, suite); }, idx === VS_OVERPASS.length - 1 ? 1500 : 0); };
+            fetch(VS_OVERPASS[idx % VS_OVERPASS.length] + '?data=' + encodeURIComponent(qq),
                   ac ? { signal: ac.signal } : undefined)
-                .then(function(r) { return r.ok ? r.json() : null; })
-                .then(function(j) {
-                    clearTimeout(to);
-                    if (!j) { tryHost(idx + 1); return; }
-                    var els = (j && j.elements) || [];
+                .then(function(r) { return r.ok ? r.text() : null; })
+                .then(function(tx) {
+                    // une reponse qui n'est pas du JSON avec sa liste d'elements est un echec
+                    var j = null;
+                    try { j = tx ? JSON.parse(tx) : null; } catch(_e) { j = null; }
+                    if (j && !Array.isArray(j.elements)) j = null;
+                    if (j && !j.elements.length && j.remark) j = null;   // delai depasse cote serveur
+                    if (!j) { suivant(); return; }
+                    clearTimeout(to); suite(j.elements);
+                }).catch(function() { suivant(); });
+        }
+        function traite(els) {
                     var cand = [];
                     els.forEach(function(el) {
                         var tg = el.tags || {};
@@ -5525,6 +5701,8 @@
                         else if (tg.place) nature = 'village';
                         else if (tg.natural === 'water') nature = 'water';
                         else if (tg.natural === 'saddle' || tg.mountain_pass === 'yes') nature = 'col';
+                        else if (tg.natural === 'valley') nature = 'vallee';
+                        else if (tg.natural === 'cave_entrance') nature = 'grotte';
                         else if (tg.natural === 'volcano') nature = 'volcano';
                         else if (tg.natural === 'peak') nature = 'peak';
                         else return;
@@ -5575,10 +5753,13 @@
                         return bestWater[c.nature + '|' + c.name.toLowerCase()] === c;
                     });
                     cand.sort(function(a, c) { return a.dist - c.dist; });
+                    // les cours d'eau, tres nombreux, ne doivent pas evincer sommets, cols et villages :
+                    // on ne garde que les 40 plus proches
+                    var nbEau = 0;
+                    cand = cand.filter(function(c) { return (c.nature !== 'river' && c.nature !== 'water') || (++nbEau <= 40); });
                     cand = cand.slice(0, 150);
                     if (!cand.length) { fin([]); return; }
                     onCand(cand);
-                }).catch(function() { clearTimeout(to); tryHost(idx + 1); });
         }
         function onCand(cand) {
             // Altimetrie: on reutilise l'altitude OSM quand elle existe (la
@@ -5598,6 +5779,8 @@
                 var out = cand.map(function(p, i) {
                     var pz = pe[i] - _vsCurv(p.dist);
                     var pang = Math.atan2(pz - obsTot, p.dist) * 180 / Math.PI;
+                    // visible si le sommet de ce qui est regarde (sol + hauteur choisie) depasse le relief
+                    var pangH = Math.atan2(pz + (res.tgtH || 0) - obsTot, p.dist) * 180 / Math.PI;
                     var pbear = _vsBearing(res.lat, res.lon, p.lat, p.lon);
                     var best = null, bd = 999, r;
                     for (r = 0; r < nR; r++) {
@@ -5609,12 +5792,105 @@
                     return { name: p.name, lat: p.lat, lon: p.lon, dist: p.dist,
                              nature: p.nature, bearing: pbear, ang: pang,
                              elev: (p.eleInName || !isFinite(pe[i])) ? null : Math.round(pe[i]),
-                             visible: (bd <= gate) && (pang >= blk + 0.05) };
+                             visible: (bd <= gate) && (pangH >= blk + 0.05) };
                 });
                 fin(out);
             }).catch(function() { fin([]); });
         }
-        tryHost(0);
+        // Deux demandes : les points (sommets, cols, villages), legers et indispensables ; puis les
+        // lignes et surfaces d'eau, lourdes en zone dense. Si la seconde echoue, on garde les points.
+        var cleRep = 'pwaVSrep_' + [s, w, n, e].map(function(v) { return v.toFixed(2); }).join('_');
+        // SOURCE PRINCIPALE : l'IGN (BD TOPO, WFS de la Geoplateforme, acces libre), le meme
+        // fournisseur que l'altimetrie. Relief nomme (sommets, cretes, cols) et lieux habites
+        // (villages et hameaux, importance 1 a 4) ; cours d'eau nommes si le rayon est de 10 km
+        // au plus (la couche est lourde). Les objets sont remis a la forme attendue par traite().
+        // SECOURS : OpenStreetMap, puis la reserve de l'appareil (osmChaine).
+        var WFS = 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&outputFormat=application/json'
+            + '&BBOX=' + s.toFixed(5) + ',' + w.toFixed(5) + ',' + n.toFixed(5) + ',' + e.toFixed(5) + ',urn:ogc:def:crs:EPSG::4326';
+        function wfs(couche, max) {
+            var ac = (typeof AbortController === 'function') ? new AbortController() : null;
+            var to = setTimeout(function() { try { ac && ac.abort(); } catch(_e) {} }, 25000);
+            return fetch(WFS + '&TYPENAMES=' + couche + '&COUNT=' + max, ac ? { signal: ac.signal } : undefined)
+                .then(function(r) { return r.ok ? r.json() : null; })
+                .then(function(j) { clearTimeout(to); return (j && Array.isArray(j.features)) ? j.features : null; })
+                .catch(function() { clearTimeout(to); return null; });
+        }
+        function centreGeo(g) {
+            // point representatif : le point lui-meme, ou la moyenne des sommets du premier contour
+            if (!g || !g.coordinates) return null;
+            if (g.type === 'Point') return [g.coordinates[1], g.coordinates[0]];
+            var c = g.coordinates;
+            while (c && c.length && Array.isArray(c[0]) && Array.isArray(c[0][0])) c = c[0];
+            if (!c || !c.length) return null;
+            var sx = 0, sy = 0;
+            c.forEach(function(q) { sx += q[0]; sy += q[1]; });
+            return [sy / c.length, sx / c.length];
+        }
+        function osmChaine() {
+        // Les points recus sont gardes sur l'appareil, par zone : si les serveurs ne repondent pas
+            // la fois suivante (frequent), on reprend la derniere reception au lieu de n'afficher rien.
+            charge(qPoints, 0, function(e1) {
+                if (e1) {
+                    try { localStorage.setItem(cleRep, JSON.stringify({ t: Date.now(), els: e1 })); } catch(_e) {}
+                } else {
+                    try {
+                        var garde = JSON.parse(localStorage.getItem(cleRep) || 'null');
+                        if (garde && Array.isArray(garde.els) && garde.els.length) {
+                            e1 = garde.els; res.peaksCache = garde.t;
+                            showToast('Serveurs IGN et OpenStreetMap injoignables : sommets, cols et villages repris de la réception du '
+                                + new Date(garde.t).toLocaleDateString('fr-FR') + '.', 6000);
+                        }
+                    } catch(_e2) {}
+                }
+                if (!e1) {
+                    res.peaksErr = true;
+                    try { showToast('Sommets, cols et villages indisponibles pour le moment (serveurs IGN et OpenStreetMap injoignables).', 6000); } catch(_e) {}
+                    fin([]); return;
+                }
+                charge(qEaux, 0, function(e2) {
+                    try { traite(e1.concat(e2 || [])); } catch(_e) { res.peaksErr = String(_e); fin([]); }
+                });
+            });
+        }
+        Promise.all([wfs('BDTOPO_V3:detail_orographique', 3000), wfs('BDTOPO_V3:zone_d_habitation', 3000),
+                     (res.radiusM <= 10000) ? wfs('BDTOPO_V3:cours_d_eau', 600) : Promise.resolve([])])
+            .then(function(lots) {
+                var oro = lots[0], hab = lots[1], eau = lots[2] || [];
+                if (!oro && !hab) { osmChaine(); return; }
+                var els = [];
+                (oro || []).forEach(function(f) {
+                    var pr = f.properties || {}, nat = pr.nature, pt = centreGeo(f.geometry);
+                    if (!pt || !pr.toponyme) return;
+                    var tags = null;
+                    if (nat === 'Sommet' || nat === 'Pic' || nat === 'Montagne' || nat === 'Crête') tags = { natural: 'peak', name: pr.toponyme };
+                    else if (nat === 'Col') tags = { natural: 'saddle', name: pr.toponyme };
+                    else if (nat === 'Vallée' || nat === 'Versant') tags = { natural: 'valley', name: pr.toponyme };
+                    else if (nat === 'Grotte') tags = { natural: 'cave_entrance', name: pr.toponyme };
+                    if (tags) els.push({ type: 'node', lat: pt[0], lon: pt[1], tags: tags });
+                });
+                (hab || []).forEach(function(f) {
+                    var pr = f.properties || {}, pt = centreGeo(f.geometry);
+                    if (!pt || !pr.toponyme || pr.nature !== 'Lieu-dit habité') return;
+                    var imp = parseInt(pr.importance, 10);
+                    if (!(imp >= 1 && imp <= 4)) return;
+                    els.push({ type: 'node', lat: pt[0], lon: pt[1], tags: { place: imp <= 2 ? 'village' : 'hamlet', name: pr.toponyme } });
+                });
+                var nbPts = els.length;
+                eau.forEach(function(f) {
+                    var pr = f.properties || {}, g = f.geometry;
+                    if (!pr.toponyme || !g || !g.coordinates) return;
+                    var lignes = (g.type === 'LineString') ? [g.coordinates] : (g.type === 'MultiLineString' ? g.coordinates : []);
+                    lignes.forEach(function(l) {
+                        if (!l || l.length < 2) return;
+                        els.push({ type: 'way', tags: { waterway: 'river', name: pr.toponyme },
+                                   geometry: l.map(function(q) { return { lat: q[1], lon: q[0] }; }) });
+                    });
+                });
+                if (!nbPts) { osmChaine(); return; }
+                res.peaksSrc = 'IGN';
+                try { localStorage.setItem(cleRep, JSON.stringify({ t: Date.now(), els: els.slice(0, nbPts) })); } catch(_e) {}
+                try { traite(els); } catch(_e2) { res.peaksErr = String(_e2); fin([]); }
+            });
     }
 
     // Points Patrimoine (donnees locales de la carte: window.getPatrimoine),
@@ -5651,6 +5927,8 @@
                 fin(cand.map(function(p, i) {
                     var pz = pe[i] - _vsCurv(p.dist);
                     var pang = Math.atan2(pz - obsTot, p.dist) * 180 / Math.PI;
+                    // visible si le sommet de ce qui est regarde (sol + hauteur choisie) depasse le relief
+                    var pangH = Math.atan2(pz + (res.tgtH || 0) - obsTot, p.dist) * 180 / Math.PI;
                     var pbear = _vsBearing(res.lat, res.lon, p.lat, p.lon);
                     var best = null, bd = 999, r;
                     for (r = 0; r < nR; r++) {
@@ -5662,7 +5940,7 @@
                     return { name: p.name, lat: p.lat, lon: p.lon, dist: p.dist,
                              nature: p.nature, bearing: pbear, ang: pang,
                              elev: Math.round(pe[i]),
-                             visible: (bd <= gate) && (pang >= blk + 0.05) };
+                             visible: (bd <= gate) && (pangH >= blk + 0.05) };
                 }));
             }).catch(function() { fin([]); });
     }
@@ -5752,20 +6030,20 @@
         var fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement;
         (fsEl && !fsEl.contains(document.body) ? fsEl: document.body).appendChild(m);
         m.innerHTML =
-            '<div style="background:#fff;border-radius:10px;max-width:380px;width:100%;padding:18px 20px;">' +
-            '<h2 style="margin:0 0 12px;font-size:16px;color:var(--ink2,#5a3a1a);">Champ de visibilite</h2>' +
-            '<label style="display:block;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:10px;">' +
+            '<div style="background:#fbfbfa;border-radius:10px;max-width:380px;width:100%;padding:18px 20px;">' +
+            '<h2 style="margin:0 0 12px;font-size:16px;color:#262330;">Champ de visibilite</h2>' +
+            '<label style="display:block;font-size:12px;color:#262330;margin-bottom:10px;">' +
             'Rayon: <span id="pwaVSrv">2.0</span> km<br>' +
             '<input type="range" id="pwaVSr" min="0.5" max="60" step="0.5" value="2" style="width:100%;"></label>' +
-            '<label style="display:block;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:10px;">' +
+            '<label style="display:block;font-size:12px;color:#262330;margin-bottom:10px;">' +
             'Hauteur observateur (m)<br>' +
-            '<input type="number" id="pwaVSh" value="1.7" min="0" max="80" step="0.1" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;"></label>' +
-            '<label style="display:block;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:10px;">' +
+            '<input type="number" id="pwaVSh" value="1.7" min="0" max="80" step="0.1" style="width:100%;padding:7px;border:1px solid #aeb4b2;border-radius:6px;box-sizing:border-box;"></label>' +
+            '<label style="display:block;font-size:12px;color:#262330;margin-bottom:10px;">' +
             'Hauteur de ce qui est regardé (m, 0 = le sol)<br>' +
-            '<input type="number" id="pwaVSth" value="0" min="0" max="80" step="0.1" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;"></label>' +
-            '<label style="display:block;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:8px;">' +
+            '<input type="number" id="pwaVSth" value="0" min="0" max="80" step="0.1" style="width:100%;padding:7px;border:1px solid #aeb4b2;border-radius:6px;box-sizing:border-box;"></label>' +
+            '<label style="display:block;font-size:12px;color:#262330;margin-bottom:8px;">' +
             'Ouverture<br>' +
-            '<select id="pwaVSw" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:4px;">' +
+            '<select id="pwaVSw" style="width:100%;padding:7px;border:1px solid #aeb4b2;border-radius:6px;">' +
             '<option value="360" selected>Tout autour (360 deg)</option>' +
             '<option value="180">Secteur 180 deg</option>' +
             '<option value="120">Secteur 120 deg</option>' +
@@ -5773,33 +6051,33 @@
             '<option value="60">Secteur 60 deg</option>' +
             '<option value="45">Secteur 45 deg</option>' +
             '</select></label>' +
-            '<label id="pwaVSazL" style="display:none;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:12px;">' +
+            '<label id="pwaVSazL" style="display:none;font-size:12px;color:#262330;margin-bottom:12px;">' +
             'Azimut central (deg, 0=N, 90=E) : <span id="pwaVSazv">0</span><br>' +
             '<input type="range" id="pwaVSaz" min="0" max="350" step="10" value="0" style="width:100%;"></label>' +
-            '<div style="font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:12px;">' +
+            '<div style="font-size:12px;color:#262330;margin-bottom:12px;">' +
             'Points a projeter sur la vue<br>' +
             '<label style="display:inline-flex;align-items:center;gap:5px;margin:5px 14px 0 0;cursor:pointer;">' +
             '<input type="checkbox" id="pwaVStpPerso"> Points perso</label>' +
             '<label style="display:inline-flex;align-items:center;gap:5px;margin-top:5px;cursor:pointer;">' +
             '<input type="checkbox" id="pwaVStpTopo"> Toponymes</label></div>' +
-            '<label style="display:block;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:10px;">' +
+            '<label style="display:block;font-size:12px;color:#262330;margin-bottom:10px;">' +
             'Grain du rendu (taille des mailles)<br>' +
-            '<select id="pwaVSgrain" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:4px;">' +
+            '<select id="pwaVSgrain" style="width:100%;padding:7px;border:1px solid #aeb4b2;border-radius:6px;">' +
             '<option value="15">Tres fin (~15 m)</option>' +
             '<option value="25">Fin (~25 m)</option>' +
             '<option value="40">Moyen (~40 m)</option>' +
             '<option value="70">Gros (~70 m, zones)</option>' +
             '<option value="110">Tres gros (~110 m, zones)</option>' +
             '</select></label>' +
-            '<label style="display:block;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:10px;">' +
+            '<label style="display:none;">' +
             'Style du rendu<br>' +
-            '<select id="pwaVSstyle" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:4px;">' +
+            '<select id="pwaVSstyle" style="width:100%;padding:7px;border:1px solid #aeb4b2;border-radius:6px;">' +
             '<option value="points">Points (semis)</option>' +
             '<option value="zones">Zones (aplat plein)</option>' +
             '</select></label>' +
             '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
-            '<button id="pwaVSx" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Annuler</button>' +
-            '<button id="pwaVSgo" style="background:var(--prim,#8b4513);color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Lancer</button>' +
+            '<button id="pwaVSx" style="background:#fff;color:#262330;border:1px solid #aeb4b2;padding:8px 14px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Annuler</button>' +
+            '<button id="pwaVSgo" style="background:#262330;color:#fff;border:1px solid #262330;padding:8px 14px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Lancer</button>' +
             '</div></div>';
         if (typeof L !== 'undefined' && L.DomEvent) {
             L.DomEvent.disableClickPropagation(m);
@@ -5891,6 +6169,20 @@
             bearings.push(ang);
             for (k = 1; k <= N; k++) pts.push(_vsDest(lat, lon, stepM * k, ang));
         }
+        // Horizon AU-DELA du rayon : quelques rayons prolonges, pour la seule ligne d'horizon
+        // (les cretes lointaines que le rayon choisi laisserait hors de la vue).
+        var farN = 0, farM = 0, farStep = 0, farBase = pts.length, farBear = [];
+        if (radiusM < 30000) {
+            farN = Math.min(nRays, full ? 180 : Math.max(8, Math.round(P.azW / 2)));
+            farM = 24;
+            var farMax = Math.min(60000, Math.max(3 * radiusM, radiusM + 8000));
+            farStep = (farMax - radiusM) / farM;
+            for (r = 0; r < farN; r++) {
+                var fb = (az0 + (full ? r * 360 / farN : r * P.azW / (farN - 1)) + 360) % 360;
+                farBear.push(fb);
+                for (k = 1; k <= farM; k++) pts.push(_vsDest(lat, lon, radiusM + farStep * k, fb));
+            }
+        }
         _vsProgShow('Altimetrie 0 / ' + pts.length + '...');
         // L'altitude du point d'observation est demandee d'abord, seule : sans elle (mer, hors
         // couverture IGN) le calcul n'a pas de sens, et on evite des dizaines de requetes inutiles.
@@ -5910,6 +6202,8 @@
             // Altitudes que l'IGN n'a pas fournies (mer, hors couverture) : comptees a 0 m.
             // Sans altitude au point d'observation, le calcul n'a pas de sens : on s'arrete.
             var manq = elev._manq || [];
+            var manqSet = {};
+            manq.forEach(function(mi) { manqSet[mi] = 1; });
             if (manq.indexOf(0) !== -1) {
                 _vsProgHide();
                 showToast('Altitude indisponible au point choisi (mer ou hors couverture IGN) : calcul impossible.', 7000);
@@ -5934,10 +6228,14 @@
                 var maxAngAt = [];           // angle visible cumule (pour cible)
                 var visArr = [];             // visibilite par echantillon (grille)
                 var bandMax = [];            // angle max visible par tranche de distance
+                var angArr = [], merArr = [], aMer = false;   // angle du sol et mer, par echantillon (dessin du relief)
                 for (var bb = 0; bb < NB; bb++) bandMax.push(-90);
                 for (k = 1; k <= N; k++) {
                     var d = stepM * k;
+                    var estMer = (manqSet[idx] === 1) || (elev[idx] <= 0.3);
+                    merArr.push(estMer ? 1 : 0); if (estMer) aMer = true;
                     var z = elev[idx++] - _vsCurv(d);
+                    angArr.push(Math.round(Math.atan2(z - obsTot, d) * 18000 / Math.PI) / 100);
                     var slope = (z - obsTot) / d;
                     // visible si le SOMMET de ce qui est regarde (sol + tgtH) depasse le relief
                     // deja rencontre ; le relief qui masque reste, lui, le sol nu
@@ -5956,7 +6254,26 @@
                     maxAngAt.push(Math.atan(maxSlope) * 180 / Math.PI);
                 }
                 rayProf.push({ bearing: bearings[r], sky: sky, maxAng: maxAngAt,
-                               vis: visArr, bandMax: bandMax });
+                               vis: visArr, bandMax: bandMax, ang: angArr, mer: aMer ? merArr : null });
+            }
+            // Horizon au-dela du rayon : pour chaque rayon prolonge, l'angle le plus haut qui depasse
+            // tout le relief du rayon calcule dans cette direction (sinon rien).
+            var farSky = [];
+            for (r = 0; r < farN; r++) {
+                var nb = null, nbd = 999;
+                for (var r2 = 0; r2 < nRays; r2++) {
+                    var df = Math.abs(((bearings[r2] - farBear[r] + 540) % 360) - 180);
+                    if (df < nbd) { nbd = df; nb = rayProf[r2]; }
+                }
+                var bloc = nb ? nb.maxAng[nb.maxAng.length - 1] : -90, fa = -90, fd = 0;
+                for (k = 1; k <= farM; k++) {
+                    var fdd = radiusM + farStep * k;
+                    var fi = farBase + r * farM + (k - 1);
+                    if (manqSet[fi] === 1) continue;
+                    var fang = Math.atan2(elev[fi] - _vsCurv(fdd) - obsTot, fdd) * 180 / Math.PI;
+                    if (fang > fa) { fa = fang; fd = fdd; }
+                }
+                farSky.push({ bearing: farBear[r], ang: (fa > bloc + 0.03) ? Math.round(fa * 100) / 100 : -90, d: Math.round(fd) });
             }
             // Cibles: bearing/dist/elev + visible ? (via le rayon le plus proche)
             var tgt = [];
@@ -5988,7 +6305,7 @@
                 lat: lat, lon: lon, obsH: obsH, tgtH: tgtH, altManq: manq.length, nbPts: elev.length, obsElev: Math.round(elev[0]),
                 radiusM: radiusM, azC: P.azC, azW: P.azW, full: full,
                 stepM: stepM, N: N, nRays: nRays, rayStep: rayStep,
-                styleZones: !!P.styleZones, bandOut: BANDS,
+                styleZones: !!P.styleZones, bandOut: BANDS, farSky: farSky,
                 date: Date.now(), visPts: visPts, rayProf: rayProf, targets: tgt
             };
             _vsRenderPlani(res);
@@ -6049,7 +6366,7 @@
                         if (typeof res._setCamItems === 'function') res._setCamItems();
                     }
                     var msg = [];
-                    if (pk && pk.length) msg.push(pk.length + ' repere(s) (sommets, cols, villages, lacs, rivieres)');
+                    if (pk && pk.length) msg.push(pk.length + ' repère(s) (sommets, cols, villages, vallées, grottes, eaux)');
                     if (pa && pa.length) msg.push(pa.length + ' patrimoine');
                     if (msg.length) showToast(msg.join(' · ') + ' ajoutes a la vue.', 4500);
                 });
@@ -6079,40 +6396,57 @@
         // distance (proche=vert -> loin=bleu, alpha 0.45). C'EST l'effet
         // "pointille/onde". Style Points = carre fixe ~5 px (fidele a
         // l'origine, a tout rayon) ; Style Zones = carre elargi -> aplat.
-        var W = 700, H = Math.round(W * (north - south) / (east - west)) || W;
+        // RENDU (choisi sur planche le 2026-12-05) : dans le rayon calcule, ce qui n'est PAS vu est
+        // assombri ; ce qui est vu reste clair et prend une teinte selon la distance (vert proche,
+        // bleu loin). Chaque echantillon visible est dessine a sa vraie maille (portion d'anneau
+        // entre deux rayons), d'ou des surfaces continues et non un semis. Pas de cercle (retire a la demande).
+        // Les vues enregistrees avant cette date gardent leur image d'origine (semis).
+        var W = 1400, H = Math.round(W * (north - south) / (east - west)) || W;
         var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
         var ctx = cv.getContext('2d');
         function px(la, lo) {
             return [(lo - west) / (east - west) * W, (north - la) / (north - south) * H];
         }
-        var cell;
-        if (res.styleZones) {
-            // Style "Zones" : carre > espacement quel que soit le grain ->
-            // les mailles se recouvrent et fusionnent en aplat continu (meme
-            // en tres fin = zones detaillees lisses).
-            var sm = res.stepM || 40;
-            var sp = (sm / (2 * R)) * W;
-            cell = Math.max(3, Math.round(sp * 1.45));
-        } else {
-            // Style "Points" : carre PETIT et FIXE (~5 px, = rendu d'origine
-            // 73e0f5b), independant du grain et du rayon. Le grain ne change
-            // que la densite de points. A 60 km le semis est juste plus epars
-            // (echantillonnage borne par le budget) mais reste un semis de
-            // petits points, jamais de fausses zones grossieres.
-            cell = Math.max(3, Math.round(W / 140));
+        var hs = (res.stepM || 40) / 2 * 1.08, ha = (res.rayStep || 1) / 2 * 1.08;
+        function maille(c, b, d) {
+            var q = [_vsDest(res.lat, res.lon, Math.max(0, d - hs), b - ha), _vsDest(res.lat, res.lon, d + hs, b - ha),
+                     _vsDest(res.lat, res.lon, d + hs, b + ha), _vsDest(res.lat, res.lon, Math.max(0, d - hs), b + ha)];
+            c.beginPath();
+            for (var qi = 0; qi < 4; qi++) { var qq = px(q[qi][0], q[qi][1]); if (qi) c.lineTo(qq[0], qq[1]); else c.moveTo(qq[0], qq[1]); }
+            c.closePath(); c.fill();
         }
-        (res.visPts || []).forEach(function(p) {
-            var q = px(p.lat, p.lon);
-            var f = Math.min(1, p.d / R);
-            ctx.fillStyle = 'rgba(' + Math.round(40 + 60 * f) + ','
-                + Math.round(180 - 90 * f) + ',' + Math.round(70 + 150 * f) + ',0.45)';
-            ctx.fillRect(q[0] - cell / 2, q[1] - cell / 2, cell, cell);
+        function vues(c, couleur) {
+            (res.rayProf || []).forEach(function(rp) {
+                for (var vk = 0; vk < rp.vis.length; vk++) {
+                    if (!rp.vis[vk]) continue;
+                    var vd = (res.stepM || 40) * (vk + 1);
+                    c.fillStyle = couleur ? couleur(Math.min(1, vd / R)) : '#000';
+                    maille(c, rp.bearing, vd);
+                }
+            });
+        }
+        // contour de la zone calculee : le disque, ou le secteur demande
+        function zone(c) {
+            var a0 = res.full ? 0 : (res.azC - res.azW / 2), aw = res.full ? 360 : res.azW, zi, zq;
+            c.beginPath();
+            if (!res.full) { zq = px(res.lat, res.lon); c.moveTo(zq[0], zq[1]); }
+            for (zi = 0; zi <= 180; zi++) {
+                var zd = _vsDest(res.lat, res.lon, R, a0 + aw * zi / 180); zq = px(zd[0], zd[1]);
+                if (zi || !res.full) c.lineTo(zq[0], zq[1]); else c.moveTo(zq[0], zq[1]);
+            }
+            c.closePath();
+        }
+        // plus d'assombrissement hors du champ (retire a la demande) : seules les zones vues sont teintees
+        var cv2 = document.createElement('canvas'); cv2.width = W; cv2.height = H;
+        vues(cv2.getContext('2d'), function(f) {
+            return 'rgb(' + Math.round(40 + 60 * f) + ',' + Math.round(180 - 90 * f) + ',' + Math.round(70 + 150 * f) + ')';
         });
+        ctx.globalAlpha = 0.55; ctx.drawImage(cv2, 0, 0); ctx.globalAlpha = 1;
         var url = cv.toDataURL('image/png');
         res.planiURL = url; res.bounds = [[south, west], [north, east]];
-        _vsInjectOverlayStyle();
-        L.imageOverlay(url, res.bounds, { opacity: 0.85, interactive: false,
-            className: 'pwa-vs-overlay' }).addTo(_vsLayer);
+        res.planiOp = 1;   // transparences deja dans l'image (les anciennes vues, sans ce champ, restent a 0.85 pixelise)
+        L.imageOverlay(url, res.bounds, { opacity: 1, interactive: false,
+            className: 'pwa-vs-overlay2' }).addTo(_vsLayer);
         L.circleMarker([res.lat, res.lon], {
             radius: 6, color: '#fff', weight: 2, fillColor: '#1e8449', fillOpacity: 1
         }).bindPopup('Observation<br>sol ~' + res.obsElev + ' m (+' + res.obsH + ' m)'
@@ -6127,6 +6461,90 @@
         try { map.fitBounds(res.bounds, { padding: [20, 20] }); } catch(_e) {}
     }
 
+    // DESSIN DU RELIEF (2026-12-05), commun aux deux vues. Chaque rayon est une colonne ; on la
+    // remonte du proche vers le lointain et chaque point VISIBLE du terrain peint la tranche
+    // d'angle qu'il occupe : teinte selon la distance (vert proche, bleu pale loin), eclaircie ou
+    // assombrie selon la pente, la mer en bleu. Une crete qui masque ce qui la suit est soulignee.
+    // Derriere, en pale : l'horizon situe au-dela du rayon calcule (res.farSky).
+    // col(bearing) -> [x, largeur] ou null (hors champ) ; yy(bearing, angle) -> y.
+    function _vsPaintRelief(ctx, res, H, col, yy) {
+        var rp = res.rayProf, R = res.radiusM, st = res.stepM, n = rp.length, r, k;
+        var eqd = Math.max(2 * st, R / 20);
+        // 1. horizon au-dela du rayon
+        var fs = (res.farSky || []).filter(function(f) { return col(f.bearing); })
+            .sort(function(a, b) { return col(a.bearing)[0] - col(b.bearing)[0]; });
+        if (fs.length > 1) {
+            var seg = [];
+            var vide = function() {
+                if (seg.length > 1) {
+                    ctx.fillStyle = 'rgb(196,208,220)'; ctx.beginPath(); ctx.moveTo(seg[0][0], H);
+                    seg.forEach(function(q) { ctx.lineTo(q[0], q[1]); });
+                    ctx.lineTo(seg[seg.length - 1][0], H); ctx.closePath(); ctx.fill();
+                    ctx.strokeStyle = 'rgba(120,140,160,0.9)'; ctx.lineWidth = 1; ctx.beginPath();
+                    seg.forEach(function(q, qi) { if (qi) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
+                    ctx.stroke();
+                }
+                seg = [];
+            };
+            fs.forEach(function(f) {
+                if (f.ang > -89) { var c = col(f.bearing); seg.push([c[0] + c[1] / 2, yy(f.bearing, f.ang)]); }
+                else vide();
+            });
+            vide();
+        }
+        // 2. ligne de crete adoucie : les marches dues au pas d'echantillonnage sont lissees sur
+        //    cinq rayons, sauf rupture franche (falaise, changement de plan)
+        var top = [];
+        for (r = 0; r < n; r++) {
+            var sm = 0, cnt = 0;
+            // crete proche : peu de points la portent, les marches sont larges -> fenetre plus large
+            var fen = (rp[r].sky.d < 12 * st) ? 8 : 2;
+            for (var o = -fen; o <= fen; o++) {
+                var q = rp[(r + o + n) % n];
+                if (!res.full && (r + o < 0 || r + o >= n)) continue;
+                if (Math.abs(q.sky.ang - rp[r].sky.ang) < 4 && Math.abs(q.sky.d - rp[r].sky.d) < 6 * st) {
+                    var pds = fen + 1 - Math.abs(o); sm += q.sky.ang * pds; cnt += pds;
+                }
+            }
+            top.push(cnt ? sm / cnt : rp[r].sky.ang);
+        }
+        // 3. le terrain, colonne par colonne
+        for (r = 0; r < n; r++) {
+            var p = rp[r], c = col(p.bearing);
+            if (!c || !p.ang) continue;
+            var x0 = c[0], w = c[1] + 0.7, cur = H, trou = false, prevA = null, palier = -1;
+            for (k = 0; k < p.vis.length; k++) {
+                var a = p.ang[k];
+                if (!p.vis[k]) { trou = true; prevA = a; continue; }
+                var d = st * (k + 1);
+                var y = yy(p.bearing, (a >= p.sky.ang - 0.005) ? top[r] : a);
+                if (y < cur) {
+                    var t = Math.pow(Math.min(1, d / R), 0.6), cr, cg, cb;
+                    if (p.mer && p.mer[k]) { cr = 104 + 60 * t; cg = 150 + 40 * t; cb = 190 + 25 * t; }
+                    else {
+                        // pente le long du rayon : un versant qui monte face a l'observateur est plus clair
+                        var zr = d * Math.tan(a * Math.PI / 180);
+                        var zp = (prevA === null) ? zr : (d - st) * Math.tan(prevA * Math.PI / 180);
+                        var pente = Math.max(-0.7, Math.min(0.9, (zr - zp) / st));
+                        var lum = 0.86 + 0.34 * pente;
+                        cr = (46 + 104 * t) * lum; cg = (120 + 60 * t) * lum; cb = (60 + 145 * t) * (0.9 + 0.1 * lum);
+                    }
+                    ctx.fillStyle = 'rgb(' + Math.round(Math.min(255, cr)) + ',' + Math.round(Math.min(255, cg)) + ',' + Math.round(Math.min(255, cb)) + ')';
+                    ctx.fillRect(x0, y, w, cur - y);
+                    if (trou && cur < H) { ctx.fillStyle = 'rgba(20,45,30,0.55)'; ctx.fillRect(x0, cur - 1.2, w, 1.4); }
+                    // lignes d'egale distance (tous les R/20) : elles dessinent la forme des versants
+                    var pal = Math.floor(d / eqd);
+                    if (palier >= 0 && pal !== palier && !trou) { ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(x0, y, w, 1); }
+                    palier = pal;
+                    cur = y;
+                }
+                trou = false; prevA = a;
+            }
+            // filet de crete sur le ciel
+            if (cur < H) { ctx.fillStyle = 'rgba(25,50,35,0.8)'; ctx.fillRect(x0, cur - 0.8, w, 1.5); }
+        }
+    }
+
     // Vue tangentielle: panorama (X=azimut, Y=angle vertical), colore distance,
     // + cibles proches projetees (visible/masque). Renvoie un dataURL.
     function _vsBuildPanorama(res) {
@@ -6138,6 +6556,7 @@
         var PW = W - PAD;                                     // largeur panorama
         var minA = 90, maxA = -90;
         rp.forEach(function(p) { if (p.sky.ang > maxA) maxA = p.sky.ang; });
+        (res.farSky || []).forEach(function(f) { if (f.ang > maxA) maxA = f.ang; });
         res.targets.forEach(function(t) { if (!t.visible) return; if (t.ang < minA) minA = t.ang; if (t.ang > maxA) maxA = t.ang; });
         (res.peaks || []).forEach(function(p) { if (!p.visible) return; if (p.ang < minA) minA = p.ang; if (p.ang > maxA) maxA = p.ang; });
         (res.patrimoine || []).forEach(function(p) { if (!p.visible) return; if (p.ang < minA) minA = p.ang; if (p.ang > maxA) maxA = p.ang; });
@@ -6168,7 +6587,12 @@
         var ord = rp.slice().sort(function(a, b) { return X(a.bearing) - X(b.bearing); });
         var hasBands = !!(rp[0] && rp[0].bandMax && res.bandOut);
         function clY(a) { return Math.max(0, Math.min(H, Y(Math.min(a, topA)))); }
-        if (hasBands) {
+        if (rp[0] && rp[0].ang) {
+            var colW = PW / azSpan * (res.rayStep || 1);
+            _vsPaintRelief(ctx, res, H,
+                function(b) { return [X(b) - colW / 2, colW]; },
+                function(b, a) { return clY(a); });
+        } else if (hasBands) {
             // RELIEFS SUPERPOSES: une couche de silhouette par tranche de
             // distance, peinte de l'ARRIERE vers l'AVANT. Estompage
             // atmospherique: loin = pale/bleute, proche = soutenu/vert.
@@ -6404,7 +6828,17 @@
             .sort(function(a, b) { return azp(a.bearing) - azp(b.bearing); });
         var hasBands = !!(rp[0] && rp[0].bandMax && res.bandOut);
         function pclY(a, e) { return Math.max(0, Math.min(H, projY(a, e))); }
-        if (ord.length >= 2 && hasBands) {
+        if (ord.length >= 2 && rp[0] && rp[0].ang) {
+            var hrs = (res.rayStep || 1) / 2;
+            _vsPaintRelief(ctx, res, H,
+                function(b) {
+                    var a = azp(b);
+                    if (!inFov(a) || Math.abs(a) > 85) return null;
+                    var xa = projX(a - hrs), xb = projX(a + hrs);
+                    return [xa, xb - xa];
+                },
+                function(b, e) { return pclY(azp(b), e); });
+        } else if (ord.length >= 2 && hasBands) {
             // Reliefs superposes par tranche de distance (arriere->avant) +
             // estompage atmospherique (loin = pale/bleute, proche = vert).
             var NB = res.bandOut.length;
@@ -6641,43 +7075,43 @@
         m.innerHTML =
             '<div id="pwaVScard" style="background:#fff;border-radius:12px;max-width:96vw;max-height:92vh;overflow:auto;padding:16px 18px;box-sizing:border-box;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:12px;">' +
-            '<h2 style="margin:0;font-size:16px;color:var(--ink2,#5a3a1a);">Vue tangentielle</h2>' +
-            '<button id="pwaVSc" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--ink3,#8b7355);">&times;</button>' +
+            '<h2 style="margin:0;font-size:16px;color:#262330;">Vue tangentielle</h2>' +
+            '<button id="pwaVSc" style="background:none;border:none;font-size:22px;cursor:pointer;color:#8a7f76;">&times;</button>' +
             '</div>' +
             '<div style="font-size:11px;color:#666;margin-bottom:8px;">Azimut horizontal x angle vertical. Couleur = distance. '
             + (res.targets ? res.targets.length: 0) + ' point(s) proche(s) · ' + nVis + ' visible(s)'
-            + ((res.peaks && res.peaks.length) ? ' · ' + res.peaks.length + ' repere(s) (sommets, cols, villages, lacs, rivieres)' : '') + '.</div>' +
+            + ((res.peaks && res.peaks.length) ? ' · ' + res.peaks.length + ' repère(s) (sommets, cols, villages, vallées, grottes, eaux)' : '') + '.</div>' +
             (res.perspectiveURL ? '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
-            '<button id="pwaVSmCyl" style="border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px Segoe UI;background:var(--prim,#8b4513);color:#fff;">Panoramique</button>' +
-            '<button id="pwaVSmPersp" style="border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px Segoe UI;background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);">Perspective</button>' +
+            '<button id="pwaVSmCyl" style="border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);background:var(--prim,#8b4513);color:#fff;">Panoramique</button>' +
+            '<button id="pwaVSmPersp" style="border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);background:#eceeec;color:#262330;">Perspective</button>' +
             '</div>' +
-            '<div id="pwaVSpctl" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font:600 11px Segoe UI;color:var(--ink2,#5a3a1a);">' +
+            '<div id="pwaVSpctl" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font:600 11px var(--sans,Segoe UI,sans-serif);color:#262330;">' +
             '<label style="display:flex;align-items:center;gap:5px;">Direction <span id="pwaVSpazv">0</span>°' +
             '<input type="range" id="pwaVSpaz" min="0" max="359" step="1" value="0" style="width:160px;"></label>' +
-            '<button id="pwaVSpazL" title="Pivoter a gauche" style="border:1px solid var(--bd,#d8cdbb);background:var(--tagbg,#f0ebe3);border-radius:6px;padding:4px 9px;cursor:pointer;font:600 12px Segoe UI;">◄</button>' +
-            '<button id="pwaVSpazR" title="Pivoter a droite" style="border:1px solid var(--bd,#d8cdbb);background:var(--tagbg,#f0ebe3);border-radius:6px;padding:4px 9px;cursor:pointer;font:600 12px Segoe UI;">►</button>' +
+            '<button id="pwaVSpazL" title="Pivoter a gauche" style="border:1px solid #aeb4b2;background:#eceeec;border-radius:6px;padding:4px 9px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">◄</button>' +
+            '<button id="pwaVSpazR" title="Pivoter a droite" style="border:1px solid #aeb4b2;background:#eceeec;border-radius:6px;padding:4px 9px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">►</button>' +
             '<label style="display:flex;align-items:center;gap:5px;">Champ ' +
-            '<select id="pwaVSpfov" style="padding:4px;border:1px solid #ccc;border-radius:4px;">' +
+            '<select id="pwaVSpfov" style="padding:4px;border:1px solid #aeb4b2;border-radius:6px;">' +
             '<option value="60">60°</option><option value="90" selected>90°</option>' +
             '<option value="120">120°</option><option value="140">140°</option></select></label>' +
             '</div>' : '') +
             '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;">' +
             '<div style="flex:1 1 520px;min-width:280px;">' +
-            '<canvas id="pwaVSpano" style="display:block;width:100%;border:1px solid #ddd;border-radius:6px;cursor:crosshair;touch-action:none;"></canvas>' +
+            '<canvas id="pwaVSpano" style="display:block;width:100%;border:1px solid #aeb4b2;border-radius:6px;cursor:crosshair;touch-action:none;"></canvas>' +
             '</div>' +
             (hasMini ? '<div style="flex:0 0 auto;text-align:center;">' +
-            '<canvas id="pwaVSmini" style="display:block;border:1px solid #ddd;border-radius:6px;cursor:crosshair;touch-action:none;background:#eef3f6;"></canvas>' +
-            '<div style="font-size:10px;color:#999;margin-top:3px;">Vue planimetrique</div></div>' : '') +
+            '<canvas id="pwaVSmini" style="display:block;border:1px solid #aeb4b2;border-radius:6px;cursor:crosshair;touch-action:none;background:#eef3f6;"></canvas>' +
+            '<div style="font-size:10px;color:#8a7f76;margin-top:3px;">Vue planimetrique</div></div>' : '') +
             '</div>' +
-            '<div id="pwaVSread" style="font-size:12px;color:var(--ink2,#5a3a1a);margin-top:8px;min-height:16px;">Survoler une vue pour se reperer sur l\'autre.</div>' +
+            '<div id="pwaVSread" style="font-size:12px;color:#262330;margin-top:8px;min-height:16px;">Survoler une vue pour se reperer sur l\'autre.</div>' +
             '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap;">' +
-            '<button id="pwaVSbig" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Agrandir</button>' +
-            '<button id="pwaVScam" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Camera</button>' +
-            '<button id="pwaVScamCal" title="Ouvrir la camera en mode calage: superposer la silhouette figee de cette perspective et orienter le telephone pour la faire coincider avec le reel" style="background:#a83a8a;color:#fff;border:none;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Camera: caler sur cette vue</button>' +
-            '<button id="pwaVSdl" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Telecharger</button>' +
-            (canMap ? '<button id="pwaVSmap" style="background:#1e8449;color:#fff;border:none;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Enregistrer sur la carte</button>' : '') +
-            '<button id="pwaVSsave" style="background:var(--prim,#8b4513);color:#fff;border:none;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Enregistrer cette vue</button>' +
-            '<button id="pwaVSclose" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Fermer</button>' +
+            '<button id="pwaVSbig" style="background:#fff;color:#262330;border:1px solid #aeb4b2;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Agrandir</button>' +
+            '<button id="pwaVScam" style="background:#fff;color:#262330;border:1px solid #aeb4b2;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Camera</button>' +
+            '<button id="pwaVScamCal" title="Ouvrir la camera en mode calage: superposer la silhouette figee de cette perspective et orienter le telephone pour la faire coincider avec le reel" style="background:#fff;color:#262330;border:1px solid #aeb4b2;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Camera: caler sur cette vue</button>' +
+            '<button id="pwaVSdl" style="background:#fff;color:#262330;border:1px solid #aeb4b2;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Telecharger</button>' +
+            (canMap ? '<button id="pwaVSmap" style="background:#fff;color:#262330;border:1px solid #aeb4b2;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Enregistrer sur la carte</button>' : '') +
+            '<button id="pwaVSsave" style="background:#262330;color:#fff;border:1px solid #262330;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Enregistrer cette vue</button>' +
+            '<button id="pwaVSclose" style="background:#fff;color:#262330;border:1px solid #aeb4b2;padding:9px 14px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Fermer</button>' +
             '</div></div>';
         if (typeof L !== 'undefined' && L.DomEvent) { L.DomEvent.disableClickPropagation(m); L.DomEvent.disableScrollPropagation(m); }
         function close() { m.remove(); }
@@ -6695,7 +7129,7 @@
                 obsH: res.obsH, obsElev: res.obsElev, radiusM: res.radiusM,
                 azC: res.azC, azW: res.azW, full: res.full, date: res.date,
                 projet_id: (window.DRAWING_PROJET_ID || window.PROJET_ID || null),
-                panoramaURL: res.panoramaURL, planiURL: res.planiURL,
+                panoramaURL: res.panoramaURL, planiURL: res.planiURL, planiOp: res.planiOp,
                 perspectiveURL: res.perspectiveURL, perspMeta: res.perspMeta,
                 bounds: res.bounds, panoMeta: res.panoMeta,
                 // Donnees geometriques legeres -> la vue camera retrouve sa
@@ -7081,9 +7515,9 @@
             if (md === 'persp' && !res.perspectiveURL) return;
             _vsMode = md;
             if (bCyl && bPersp) {
-                var on = 'background:var(--prim,#8b4513);color:#fff;', off = 'background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);';
-                bCyl.style.cssText = 'border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px Segoe UI;' + (md === 'cyl' ? on: off);
-                bPersp.style.cssText = 'border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px Segoe UI;' + (md === 'persp' ? on: off);
+                var on = 'background:var(--prim,#8b4513);color:#fff;', off = 'background:#eceeec;color:#262330;';
+                bCyl.style.cssText = 'border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);' + (md === 'cyl' ? on: off);
+                bPersp.style.cssText = 'border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);' + (md === 'persp' ? on: off);
             }
             if (pctl) pctl.style.display = (md === 'persp' && canPersp) ? 'flex' : 'none';
             reloadPano();
@@ -7155,8 +7589,8 @@
             // Meme opacite (0.85) ET rendu pixelise que _vsRenderPlani pour
             // qu'une vue revue soit representee exactement comme a sa creation.
             _vsInjectOverlayStyle();
-            L.imageOverlay(v.planiURL, v.bounds, { opacity: 0.85, interactive: false,
-                className: 'pwa-vs-overlay' }).addTo(g);
+            L.imageOverlay(v.planiURL, v.bounds, { opacity: v.planiOp || 0.85, interactive: false,
+                className: v.planiOp ? 'pwa-vs-overlay2' : 'pwa-vs-overlay' }).addTo(g);
         }
         L.circleMarker([v.lat, v.lon], {
             radius: 6, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1
@@ -7206,18 +7640,18 @@
         var fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement;
         (fsEl && !fsEl.contains(document.body) ? fsEl: document.body).appendChild(m);
         m.innerHTML =
-            '<div style="background:#fff;border-radius:12px;max-width:480px;width:100%;max-height:85vh;display:flex;flex-direction:column;padding:18px 20px;">' +
+            '<div style="background:#fbfbfa;border-radius:10px;max-width:480px;width:100%;max-height:85vh;display:flex;flex-direction:column;padding:18px 20px;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
-            '<h2 style="margin:0;font-size:16px;color:var(--ink2,#5a3a1a);">Vues enregistrees</h2>' +
-            '<button id="pwaVMx" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--ink3,#8b7355);">&times;</button>' +
+            '<h2 style="margin:0;font-size:16px;color:#262330;">Vues enregistrees</h2>' +
+            '<button id="pwaVMx" style="background:none;border:none;font-size:22px;cursor:pointer;color:#8a7f76;">&times;</button>' +
             '</div>' +
             '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
-            '<button id="pwaVMnew" style="background:var(--prim,#8b4513);color:#fff;border:none;padding:9px 12px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Nouveau champ de visibilite</button>' +
-            '<button id="pwaVMall" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;padding:9px 12px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Tout afficher</button>' +
-            '<button id="pwaVMnone" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;padding:9px 12px;border-radius:6px;cursor:pointer;font:600 12px Segoe UI;">Tout masquer</button>' +
+            '<button id="pwaVMnew" style="background:#262330;color:#fff;border:1px solid #262330;padding:9px 12px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Nouveau champ de visibilite</button>' +
+            '<button id="pwaVMall" style="background:#fff;color:#262330;border:1px solid #aeb4b2;padding:9px 12px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Tout afficher</button>' +
+            '<button id="pwaVMnone" style="background:#fff;color:#262330;border:1px solid #aeb4b2;padding:9px 12px;border-radius:6px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);">Tout masquer</button>' +
             '</div>' +
-            '<div style="font-size:11px;color:#999;margin-bottom:8px;">Cocher « Sur la carte » pour superposer plusieurs vues simultanement.</div>' +
-            '<div id="pwaVMlist" style="flex:1;overflow-y:auto;border:1px solid var(--tagbg,#f0ebe3);border-radius:6px;padding:6px;min-height:100px;max-height:52vh;font-size:13px;">Chargement...</div>' +
+            '<div style="font-size:11px;color:#8a7f76;margin-bottom:8px;">Cocher « Sur la carte » pour superposer plusieurs vues simultanement.</div>' +
+            '<div id="pwaVMlist" style="flex:1;overflow-y:auto;border:1px solid #e0e4e3;border-radius:6px;padding:6px;min-height:100px;max-height:52vh;font-size:13px;">Chargement...</div>' +
             '</div>';
         if (typeof L !== 'undefined' && L.DomEvent) { L.DomEvent.disableClickPropagation(m); L.DomEvent.disableScrollPropagation(m); }
         function close() { m.remove(); }
@@ -7230,7 +7664,7 @@
             _vsDbAll().then(function(vs) {
                 vs.sort(function(a, b) { return (b.date || 0) - (a.date || 0); });
                 if (!vs.length) {
-                    listEl.innerHTML = '<div style="color:#999;font-style:italic;padding:10px;text-align:center;">Aucune vue enregistree.</div>';
+                    listEl.innerHTML = '<div style="color:#8a7f76;font-style:italic;padding:10px;text-align:center;">Aucune vue enregistree.</div>';
                     return;
                 }
                 listEl.innerHTML = vs.map(function(v) {
@@ -7239,23 +7673,23 @@
                     var col = _vsViewColor(v.id);
                     var otherProj = (v.projet_id != null && curPid != null
                         && String(v.projet_id) !== String(curPid));
-                    return '<div style="border-bottom:1px solid var(--pan,#f4efe7);padding:8px 6px;">' +
+                    return '<div style="border-bottom:1px solid #e0e4e3;padding:8px 6px;">' +
                         '<div style="display:flex;align-items:center;gap:6px;">' +
-                        '<span style="width:10px;height:10px;border-radius:50%;background:' + col + ';flex:0 0 auto;"></span>' +
-                        '<span style="font-weight:600;color:var(--ink2,#5a3a1a);">' + escapeHtml(v.name || v.id) + '</span>' +
+                        '<svg width="14" height="14" viewBox="0 0 20 20" style="flex:0 0 auto;"><path d="M10 19S3.5 11.6 3.5 7.6a6.5 6.5 0 0 1 13 0C16.5 11.6 10 19 10 19z" fill="' + col + '" stroke="#fff" stroke-width="1"/><circle cx="10" cy="7.6" r="2.3" fill="#fff"/></svg>' +
+                        '<span style="font-weight:600;color:#262330;">' + escapeHtml(v.name || v.id) + '</span>' +
                         (otherProj ? '<span style="font-size:10px;color:#b06a2b;border:1px solid #e6cdb4;border-radius:4px;padding:0 4px;">autre projet</span>' : '') +
                         '</div>' +
-                        '<div style="color:#999;font-size:11px;margin:2px 0 6px;">rayon ' + (v.radiusM / 1000)
+                        '<div style="color:#8a7f76;font-size:11px;margin:2px 0 6px;">rayon ' + (v.radiusM / 1000)
                         + ' km · ' + (v.full ? '360 deg' : ('secteur ' + v.azW + ' deg')) + ' · '
                         + (v.targets ? v.targets.length: 0) + ' pts (' + nv + ' vis.)'
                         + ((v.peaks && v.peaks.length) ? ' · ' + v.peaks.length + ' sommets' : '')
                         + ' · ' + new Date(v.date).toLocaleDateString('fr-FR') + '</div>' +
                         '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
-                        '<label style="display:inline-flex;align-items:center;gap:4px;font:600 11px Segoe UI;color:var(--ink2,#5a3a1a);cursor:pointer;">' +
+                        '<label style="display:inline-flex;align-items:center;gap:4px;font:600 11px var(--sans,Segoe UI,sans-serif);color:#262330;cursor:pointer;">' +
                         '<input type="checkbox" class="pwaVMon" data-id="' + v.id + '"' + (on ? ' checked' : '') + '> Sur la carte</label>' +
-                        '<button class="pwaVMshow" data-id="' + v.id + '" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;border-radius:6px;padding:5px 9px;font:600 11px Segoe UI;cursor:pointer;">Revoir</button>' +
-                        '<button class="pwaVMren" data-id="' + v.id + '" style="background:var(--tagbg,#f0ebe3);color:var(--ink2,#5a3a1a);border:none;border-radius:6px;padding:5px 9px;font:600 11px Segoe UI;cursor:pointer;">Renommer</button>' +
-                        '<button class="pwaVMdel" data-id="' + v.id + '" style="background:#fff;color:#c0392b;border:1px solid #e8c8c4;border-radius:6px;padding:5px 9px;font:600 11px Segoe UI;cursor:pointer;">Supprimer</button>' +
+                        '<button class="pwaVMshow" data-id="' + v.id + '" style="background:#fff;color:#262330;border:1px solid #aeb4b2;border-radius:6px;padding:5px 9px;font:600 11px var(--sans,Segoe UI,sans-serif);cursor:pointer;">Revoir</button>' +
+                        '<button class="pwaVMren" data-id="' + v.id + '" style="background:#fff;color:#262330;border:1px solid #aeb4b2;border-radius:6px;padding:5px 9px;font:600 11px var(--sans,Segoe UI,sans-serif);cursor:pointer;">Renommer</button>' +
+                        '<button class="pwaVMdel" data-id="' + v.id + '" style="background:#fff;color:#c0392b;border:1px solid #e8c8c4;border-radius:6px;padding:5px 9px;font:600 11px var(--sans,Segoe UI,sans-serif);cursor:pointer;">Supprimer</button>' +
                         '</div></div>';
                 }).join('');
                 listEl.querySelectorAll('.pwaVMon').forEach(function(c) {
@@ -13880,6 +14314,10 @@
             FF + '.detail-body .detail-section>div[style*="border-left"]{border-left:0!important;background:none!important;border-radius:0!important;padding:0!important;margin-top:0!important;font-size:14px!important;line-height:1.5!important;color:#262330!important;}' +
             '@media (min-width:769px){' + FF + '.detail-body .detail-section>div.pwaLectureHote{padding-right:34px!important;}}' +
             FF + '.pwaDescChamp{margin:18px 0 8px 0!important;}' +
+            // etiquettes (tags) en gris-bleu, dans les formulaires comme dans les fiches (demande du 2026-12-05)
+            'html body .user-category-tag.user-category-tag.user-category-tag,html body #drawTagsContainer#drawTagsContainer>span{background:#e7ecf1!important;color:#3d4a57!important;border:1px solid #c9d3dc!important;}' +
+            // le bouton + des etiquettes, dans la meme teinte
+            'html body #cfEditTagAddBtn#cfEditTagAddBtn,html body #drawTagInput#drawTagInput+button{background:#e7ecf1!important;color:#3d4a57!important;border:1px solid #c9d3dc!important;}' +
             FF + '.hypotheses-header{border-left:0!important;padding-left:0!important;color:#262330!important;}' +
             FF + '.pwaSobreSym,' + MM + '.pwaSobreSym{display:inline-block!important;vertical-align:-2px!important;margin-left:8px!important;line-height:0!important;}' +
             FF + '.pwaSobreSym svg,' + MM + '.pwaSobreSym svg{display:block!important;width:16px!important;height:16px!important;}' +
@@ -14121,4 +14559,180 @@
     // la carte definit certaines fonctions tard : on repasse une fois la page chargee
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', neutraliser);
     window.addEventListener('load', function () { neutraliser(); setTimeout(neutraliser, 3000); });
+})();
+
+// =====================================================================
+// pwaPactols : thesaurus PACTOLS (Frantiq) dans les etiquettes d'un element (2026-12-05).
+// Sous le champ des etiquettes (nouvel element et edition) :
+//  - recherche guidee : a partir de trois lettres, les termes du thesaurus sont proposes ;
+//  - termes reconnus : ceux que l'on retrouve tels quels dans le nom ou la description sont
+//    suggeres, jamais ajoutes d'office.
+// Le terme retenu devient une etiquette ordinaire (son libelle). En ligne seulement.
+// Service interroge : https://pactols.frantiq.fr (acces public, sans identifiant).
+// =====================================================================
+(function pwaPactols() {
+    if (window._pwaPactols) return;
+    window._pwaPactols = true;
+    var API = 'https://pactols.frantiq.fr/openapi/v1/concept/TH_1/autocomplete/';
+    var FORMS = {
+        drawTagInput: { nom: 'drawName', desc: 'drawDescription', ajoute: function (inp) { if (typeof window.addDrawTag === 'function') window.addDrawTag(); } },
+        cfEditTagInput: { nom: 'editCustomName', desc: 'editCustomDescription', ajoute: function (inp) { var b = document.getElementById('cfEditTagAddBtn'); if (b) b.click(); } }
+    };
+    var cache = {}, minuterie = null, minuterieR = null, tour = 0;
+
+    function style() {
+        if (document.getElementById('pwaPactolsStyle')) return;
+        var st = document.createElement('style');
+        st.id = 'pwaPactolsStyle';
+        var P = 'font-family:var(--sans,Archivo,Segoe UI,sans-serif);';
+        st.textContent =
+            '.pwaPactols{margin:6px 0 2px 0;' + P + '}' +
+            '.pwaPactols .pwaPcTitre{font-size:11px;line-height:1.3;color:#8a7f76;margin:6px 0 3px 0;}' +
+            '.pwaPactols .pwaPcListe{border:1px solid #aeb4b2;border-radius:4px;background:#fff;max-height:190px;overflow-y:auto;}' +
+            '.pwaPactols .pwaPcLigne{display:block;width:100%;box-sizing:border-box;text-align:left;background:none;border:0;border-bottom:1px solid #e0e4e3;padding:7px 9px;cursor:pointer;' + P + '}' +
+            '.pwaPactols .pwaPcLigne:last-child{border-bottom:0;}' +
+            '.pwaPactols .pwaPcLigne:hover,.pwaPactols .pwaPcLigne:focus{background:#eceeec;outline:none;}' +
+            '.pwaPactols .pwaPcNom{display:block;font-size:13px;line-height:1.3;color:#262330;font-weight:500;}' +
+            '.pwaPactols .pwaPcDef{display:block;font-size:11px;line-height:1.35;color:#8a7f76;margin-top:1px;}' +
+            '.pwaPactols .pwaPcPuces{display:flex;flex-wrap:wrap;gap:5px;}' +
+            '.pwaPactols .pwaPcPuce{background:#fff;border:1px solid #aeb4b2;border-radius:12px;padding:3px 10px;font-size:12px;line-height:1.3;color:#262330;cursor:pointer;' + P + '}' +
+            '.pwaPactols .pwaPcPuce:hover{background:#eceeec;}';
+        document.head.appendChild(st);
+    }
+
+    function texteNu(h) { var d = document.createElement('div'); d.innerHTML = h || ''; return (d.textContent || '').replace(/\s+/g, ' ').trim(); }
+    // sans accents ni ponctuation, chaque mot ramene au singulier simple (s ou x final retire)
+    function plat1(t) { return sansAccent(t).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(function (m) { return m.length > 3 ? m.replace(/[sx]$/, '') : m; }).join(' '); }
+    function sansAccent(t) { return (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+    function cherche(mot) {
+        var cle = mot.toLowerCase();
+        if (cache[cle]) return Promise.resolve(cache[cle]);
+        if (navigator.onLine === false) return Promise.resolve([]);
+        return fetch(API + encodeURIComponent(mot) + '?lang=fr&full=true')
+            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (j) {
+                var vus = {}, out = [];
+                (Array.isArray(j) ? j : []).forEach(function (c) {
+                    var lab = (c && c.label || '').trim();
+                    if (!lab || vus[lab.toLowerCase()]) return;
+                    vus[lab.toLowerCase()] = 1;
+                    out.push({ label: lab, def: texteNu(c.definition), uri: c.uri || '' });
+                });
+                cache[cle] = out;
+                return out;
+            })
+            .catch(function () { return []; });
+    }
+
+    // Le bloc PACTOLS d'un champ d'etiquettes, cree a la demande sous la rangee du champ.
+    function bloc(inp) {
+        var hote = inp.parentElement, suiv = hote ? hote.nextElementSibling : null;
+        if (suiv && suiv.classList && suiv.classList.contains('pwaPactols')) return suiv;
+        if (!hote || !hote.parentElement) return null;
+        style();
+        var b = document.createElement('div');
+        b.className = 'pwaPactols';
+        b.innerHTML = '<div class="pwaPcProp"></div><div class="pwaPcRec"></div>';
+        hote.parentElement.insertBefore(b, hote.nextSibling);
+        return b;
+    }
+
+    function retient(inp, label) {
+        var f = FORMS[inp.id];
+        if (!f) return;
+        inp.value = label;
+        f.ajoute(inp);
+        var b = bloc(inp);
+        if (b) b.querySelector('.pwaPcProp').innerHTML = '';
+    }
+
+    function propose(inp) {
+        var b = bloc(inp), q = (inp.value || '').trim();
+        if (!b) return;
+        var zone = b.querySelector('.pwaPcProp');
+        if (q.length < 3) { zone.innerHTML = ''; return; }
+        var moi = ++tour;
+        cherche(q).then(function (res) {
+            if (moi !== tour || (inp.value || '').trim() !== q) return;
+            zone.innerHTML = '';
+            if (!res.length) return;
+            var t = document.createElement('div'); t.className = 'pwaPcTitre'; t.textContent = 'Termes du thésaurus PACTOLS';
+            var l = document.createElement('div'); l.className = 'pwaPcListe';
+            res.slice(0, 8).forEach(function (c) {
+                var li = document.createElement('button');
+                li.type = 'button'; li.className = 'pwaPcLigne'; li.title = c.uri;
+                var n = document.createElement('span'); n.className = 'pwaPcNom'; n.textContent = c.label; li.appendChild(n);
+                if (c.def) { var d = document.createElement('span'); d.className = 'pwaPcDef'; d.textContent = c.def.length > 110 ? c.def.slice(0, 108) + '…' : c.def; li.appendChild(d); }
+                li.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); retient(inp, c.label); });
+                l.appendChild(li);
+            });
+            zone.appendChild(t); zone.appendChild(l);
+        });
+    }
+
+    // Termes reconnus dans le nom et la description : un terme n'est suggere que si son libelle
+    // entier s'y retrouve (mot ou groupe de mots), singulier ou pluriel simple.
+    function reconnait(inp) {
+        var f = FORMS[inp.id], b = bloc(inp);
+        if (!f || !b) return;
+        var zone = b.querySelector('.pwaPcRec');
+        var n = document.getElementById(f.nom), d = document.getElementById(f.desc);
+        var texte = ((n ? n.value : '') + ' ' + (d ? d.value : '')).trim();
+        if (texte.length < 4 || navigator.onLine === false) { zone.innerHTML = ''; return; }
+        var plat = ' ' + plat1(texte) + ' ';
+        var mots = {}, liste = [];
+        plat.trim().split(' ').forEach(function (m) {
+            if (m.length < 5 || mots[m]) return;
+            mots[m] = 1; liste.push(m);
+        });
+        liste = liste.slice(0, 6);
+        if (!liste.length) { zone.innerHTML = ''; return; }
+        Promise.all(liste.map(cherche)).then(function (lots) {
+            var vus = {}, trouves = [];
+            lots.forEach(function (lot) {
+                lot.forEach(function (c) {
+                    var lp = plat1(c.label);
+                    if (lp.length < 4 || vus[lp]) return;
+                    if (plat.indexOf(' ' + lp + ' ') !== -1) { vus[lp] = 1; trouves.push(c); }
+                });
+            });
+            // le plus precis d'abord (libelles les plus longs)
+            trouves.sort(function (a, c) { return c.label.length - a.label.length; });
+            zone.innerHTML = '';
+            if (!trouves.length) return;
+            var t = document.createElement('div'); t.className = 'pwaPcTitre'; t.textContent = 'Termes PACTOLS reconnus dans le texte';
+            var p = document.createElement('div'); p.className = 'pwaPcPuces';
+            trouves.slice(0, 6).forEach(function (c) {
+                var pu = document.createElement('button');
+                pu.type = 'button'; pu.className = 'pwaPcPuce'; pu.textContent = '+ ' + c.label; pu.title = c.def || c.uri;
+                pu.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); retient(inp, c.label); pu.remove(); });
+                p.appendChild(pu);
+            });
+            zone.appendChild(t); zone.appendChild(p);
+        });
+    }
+
+    document.addEventListener('input', function (e) {
+        var c = e.target;
+        if (!c || !c.id) return;
+        if (FORMS[c.id]) {
+            clearTimeout(minuterie);
+            minuterie = setTimeout(function () { propose(c); }, 320);
+            return;
+        }
+        Object.keys(FORMS).forEach(function (k) {
+            if (FORMS[k].nom !== c.id && FORMS[k].desc !== c.id) return;
+            var inp = document.getElementById(k);
+            if (!inp) return;
+            clearTimeout(minuterieR);
+            minuterieR = setTimeout(function () { reconnait(inp); }, 900);
+        });
+    }, true);
+    // a l'ouverture d'un formulaire deja rempli (edition), les termes reconnus sont cherches
+    // quand le champ des etiquettes recoit le curseur
+    document.addEventListener('focusin', function (e) {
+        var c = e.target;
+        if (c && c.id && FORMS[c.id]) reconnait(c);
+    }, true);
 })();
