@@ -4640,6 +4640,20 @@
                 hd = ((hd + so) % 360 + 360) % 360;
                 if (typeof ev.beta === 'number' && isFinite(ev.beta)) {
                     pComputed = ev.beta - 90;
+                    // iPhone (2026-12-06) : avec beta ET gamma, l'inclinaison et le roulis se calculent
+                    // comme sur Android, sans dependre du cap : l'inclinaison reste juste telephone
+                    // penche ou en paysage, et le relief suit le roulis (en portrait).
+                    if (typeof ev.gamma === 'number' && isFinite(ev.gamma)) {
+                        var ib = ev.beta * Math.PI / 180, ig = ev.gamma * Math.PI / 180;
+                        var icz = -Math.cos(ib) * Math.cos(ig);
+                        pComputed = Math.atan2(icz, Math.sqrt(Math.max(0, 1 - icz * icz))) * 180 / Math.PI;
+                        var irB = 0;
+                        if (so === 0 && Math.sin(ib) > 0.5) {
+                            irB = Math.atan2(-Math.cos(ib) * Math.sin(ig), Math.sin(ib)) * 180 / Math.PI;
+                            if (Math.abs(irB) > 25) irB = 0;
+                        }
+                        roulis = roulis * 0.85 + irB * 0.15;
+                    }
                 }
             } else if (ev.absolute === true
                 && typeof ev.alpha === 'number' && isFinite(ev.alpha)
@@ -15105,7 +15119,7 @@
                     var lab = (c && c.label || '').trim();
                     if (!lab || vus[lab.toLowerCase()]) return;
                     vus[lab.toLowerCase()] = 1;
-                    out.push({ label: lab, def: texteNu(c.definition), uri: c.uri || '' });
+                    out.push({ label: lab, def: texteNu(c.definition), uri: c.uri || '', id: c.identifier || '' });
                 });
                 cache[cle] = out;
                 return out;
@@ -15126,9 +15140,91 @@
         return b;
     }
 
-    function retient(inp, label) {
+    // Termes PACTOLS deja retenus sur cet appareil : libelle -> identifiant permanent. Sert a ranger,
+    // a l'enregistrement, l'identifiant de chaque etiquette qui vient du thesaurus (colonne "pactols").
+    function dico() { try { return JSON.parse(localStorage.getItem('pwaPactolsDico') || '{}') || {}; } catch (e) { return {}; } }
+    function noteTerme(c) {
+        if (!c || !c.label || !c.uri) return;
+        var d = dico();
+        d[c.label.toLowerCase()] = { label: c.label, uri: c.uri, id: c.id || '' };
+        try { localStorage.setItem('pwaPactolsDico', JSON.stringify(d)); } catch (e) {}
+    }
+    // Liste a enregistrer pour un element : ses etiquettes connues du thesaurus (dictionnaire de
+    // l'appareil, ou identifiants deja ranges sur l'element).
+    function termesPour(labels, deja) {
+        var d = dico(), vus = {}, out = [];
+        (deja || []).forEach(function (x) { if (x && x.label) d[String(x.label).toLowerCase()] = d[String(x.label).toLowerCase()] || x; });
+        (labels || []).forEach(function (l) {
+            var k = String(l || '').trim().toLowerCase();
+            if (!k || vus[k] || !d[k]) return;
+            vus[k] = 1; out.push({ label: d[k].label, uri: d[k].uri, id: d[k].id || '' });
+        });
+        return out;
+    }
+    function rangePactols(id, liste, avant) {
+        if (id == null || navigator.onLine === false) return;
+        if (!liste.length && !(avant && avant.length)) return;          // rien a ecrire, rien a effacer
+        if (JSON.stringify(liste) === JSON.stringify(avant || [])) return;
+        var url, cle;
+        try { url = SUPABASE_URL; cle = SUPABASE_KEY; } catch (e) { return; }
+        fetch(url + '/rest/v1/custom_features?id=eq.' + encodeURIComponent(id), {
+            method: 'PATCH',
+            headers: { 'apikey': cle, 'Authorization': 'Bearer ' + cle, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+            body: JSON.stringify({ pactols: liste.length ? liste : null })
+        }).then(function (r) {
+            if (!r.ok) return;
+            try { var cf = customFeaturesData.find(function (x) { return String(x.id) === String(id); }); if (cf) cf.pactols = liste.length ? liste : null; } catch (e) {}
+        }).catch(function () {});
+    }
+    function etiquettesEdition() {
+        return [].map.call(document.querySelectorAll('#cfEditTagsList .user-category-tag'), function (ch) {
+            return (ch.firstChild && ch.firstChild.nodeType === 3 ? ch.firstChild.textContent : ch.textContent.replace('×', '')).trim();
+        });
+    }
+    // Enregistrement : apres celui de la carte, les identifiants PACTOLS sont ranges a part.
+    function brancheEnregistrement() {
+        if (typeof window.saveEditCustomFeature === 'function' && !window.saveEditCustomFeature._pactols) {
+            var oE = window.saveEditCustomFeature;
+            var nE = async function () {
+                var f = null, labels = [];
+                try { f = (typeof currentEditCustomFeature !== 'undefined') ? currentEditCustomFeature : null; labels = etiquettesEdition(); } catch (e) {}
+                var r = await oE.apply(this, arguments);
+                try { if (f) rangePactols(f.id, termesPour(labels, f.pactols), f.pactols); } catch (e2) {}
+                return r;
+            };
+            nE._pactols = true;
+            window.saveEditCustomFeature = nE;
+        }
+        if (typeof window.saveDrawnFeatures === 'function' && !window.saveDrawnFeatures._pactols) {
+            var oD = window.saveDrawnFeatures;
+            var nD = async function () {
+                var labels = [], avant = {};
+                try { labels = (typeof currentDrawTags !== 'undefined' ? currentDrawTags : []).slice(); customFeaturesData.forEach(function (x) { avant[x.id] = 1; }); } catch (e) {}
+                var r = await oD.apply(this, arguments);
+                var liste = termesPour(labels, null);
+                if (liste.length) {
+                    var essai = 0;
+                    var cherche2 = function () {
+                        var neufs = [];
+                        try { neufs = customFeaturesData.filter(function (x) { return !avant[x.id]; }); } catch (e3) {}
+                        if (neufs.length) { neufs.forEach(function (x) { rangePactols(x.id, liste, x.pactols); }); return; }
+                        if (++essai < 6) setTimeout(cherche2, 1500);
+                    };
+                    cherche2();
+                }
+                return r;
+            };
+            nD._pactols = true;
+            window.saveDrawnFeatures = nD;
+        }
+    }
+    setTimeout(brancheEnregistrement, 4000);
+    setTimeout(brancheEnregistrement, 9000);
+
+    function retient(inp, label, terme) {
         var f = FORMS[inp.id];
         if (!f) return;
+        noteTerme(terme);
         inp.value = label;
         f.ajoute(inp);
         var b = bloc(inp);
@@ -15152,7 +15248,7 @@
                 li.type = 'button'; li.className = 'pwaPcLigne'; li.title = c.uri;
                 var n = document.createElement('span'); n.className = 'pwaPcNom'; n.textContent = c.label; li.appendChild(n);
                 if (c.def) { var d = document.createElement('span'); d.className = 'pwaPcDef'; d.textContent = c.def.length > 110 ? c.def.slice(0, 108) + '…' : c.def; li.appendChild(d); }
-                li.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); retient(inp, c.label); });
+                li.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); retient(inp, c.label, c); });
                 l.appendChild(li);
             });
             zone.appendChild(t); zone.appendChild(l);
@@ -15194,7 +15290,7 @@
             trouves.slice(0, 6).forEach(function (c) {
                 var pu = document.createElement('button');
                 pu.type = 'button'; pu.className = 'pwaPcPuce'; pu.textContent = '+ ' + c.label; pu.title = c.def || c.uri;
-                pu.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); retient(inp, c.label); pu.remove(); });
+                pu.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); retient(inp, c.label, c); pu.remove(); });
                 p.appendChild(pu);
             });
             zone.appendChild(t); zone.appendChild(p);
