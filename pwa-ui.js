@@ -3626,6 +3626,10 @@
         // que 63 deg. On le calcule a partir du champ du GRAND cote du capteur (objectif principal
         // d'un telephone, environ 26 mm equivalent) et des dimensions reelles du flux.
         var HFOV_GRAND_COTE = 68, hfovFlux = 0;
+        // ROULIS (2026-12-06) : telephone penche sur le cote. L'angle, en degres, dont la verticale
+        // du monde apparait tournee a l'ecran ; le relief, l'horizon et les reperes sont tournes
+        // d'autant. Calcule en portrait seulement (Android), borne a 25 deg, lisse.
+        var roulis = 0;
         // facteur de focale appris par le calage sur l'horizon (1 = objectif suppose), et
         // correction d'inclinaison (deg) ajoutee a celle du capteur
         var focaleCor = 1, pitchOff = 0;
@@ -4133,12 +4137,21 @@
             var cx = W / 2, cyH = H / 2;
             var cyW = cyH + reliefVOff * H;
             var halfFov = (hfov / 2) / reliefZoom;
+            // roulis : rotation autour du centre de l'ecran (sens horaire positif, comme le canvas)
+            var rRad = roulis * Math.PI / 180, rCos = Math.cos(rRad), rSin = Math.sin(rRad);
+            function tourne(px, py) {
+                var dx = px - cx, dy = py - cyH;
+                return [cx + dx * rCos - dy * rSin, cyH + dx * rSin + dy * rCos];
+            }
+            g.save();
+            g.translate(cx, cyH); g.rotate(rRad); g.translate(-cx, -cyH);
             // Silhouette MNT en premier (sous les marqueurs et l'horizon)
             drawRelief(g, W, H, f, cx, cyW);
             // horizon + reticule + cap
             var hy = cyW + f * Math.tan(pitch * Math.PI / 180);
             g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 1;
-            g.beginPath(); g.moveTo(0, hy); g.lineTo(W, hy); g.stroke();
+            g.beginPath(); g.moveTo(-W, hy); g.lineTo(2 * W, hy); g.stroke();
+            g.restore();
             g.strokeStyle = 'rgba(255,255,255,0.6)';
             g.beginPath(); g.moveTo(cx, cyH - 14); g.lineTo(cx, cyH + 14);
             g.moveTo(cx - 14, cyH); g.lineTo(cx + 14, cyH); g.stroke();
@@ -4167,6 +4180,7 @@
                 if (Math.abs(a) > halfFov) return;
                 var x = cx + f * Math.tan(a * Math.PI / 180);
                 var y = cyW - f * Math.tan((it.ang - pitch) * Math.PI / 180);
+                var xyR = tourne(x, y); x = xyR[0]; y = xyR[1];   // le repere suit le roulis
                 y = Math.max(8, Math.min(H - 12, y));
                 var col = _vsPtCol(it.kind, it.dist, R);
                 var rr = Math.max(7, 11 - 4 * Math.min(1, it.dist / R));
@@ -4650,6 +4664,15 @@
                     hd = (Math.atan2(cx, cy) * 180 / Math.PI + 360) % 360;
                     pComputed = Math.atan2(cz, horiz) * 180 / Math.PI;
                 }
+                // verticale du monde vue dans le repere de l'ecran : (-cos b sin g, sin b)
+                var rBrut = 0, soR = 0;
+                try { soR = (screen.orientation && screen.orientation.angle) || window.orientation || 0; } catch(_e) {}
+                if (soR === 0 && sb > 0.5) {
+                    rBrut = Math.atan2(-cb * sg, sb) * 180 / Math.PI;
+                    if (Math.abs(rBrut) > 25) rBrut = 0;
+                }
+                roulis = roulis * 0.85 + rBrut * 0.15;
+                try { ov.setAttribute('data-roulis', roulis.toFixed(1)); } catch(_e2) {}
                 // Pas de + screen.orientation.angle ici: la rotation autour de
                 // l'axe camera est deja entierement encodee dans (beta, gamma).
                 // Ajouter so introduisait une erreur de 90/180/270 en paysage.
@@ -5917,8 +5940,11 @@
             });
         }
         // les cours d'eau (couche lourde) sont demandes en meme temps mais attendus a part
-        var pEau = (res.radiusM <= 10000) ? wfs('BDTOPO_V3:cours_d_eau', 600) : Promise.resolve([]);
-        Promise.all([wfs('BDTOPO_V3:detail_orographique', 3000), wfs('BDTOPO_V3:zone_d_habitation', 3000)])
+        // demandes deja parties au debut du calcul (res._pre) ; sinon (vue rouverte) on les lance ici
+        var pre = res._pre || null;
+        try { res._pre = null; } catch(_e) {}
+        var pEau = pre ? pre.eau : ((res.radiusM <= 10000) ? wfs('BDTOPO_V3:cours_d_eau', 600) : Promise.resolve([]));
+        Promise.all(pre ? [pre.oro, pre.hab] : [wfs('BDTOPO_V3:detail_orographique', 3000), wfs('BDTOPO_V3:zone_d_habitation', 3000)])
             .then(function(lots) {
                 var oro = lots[0], hab = lots[1], eau = [];
                 if (!oro && !hab) { osmChaine(); return; }
@@ -6203,6 +6229,27 @@
 
     // La vue camera ne s'ouvre pas tant que les reperes (sommets, cols, villages) et le patrimoine
     // ne sont pas revenus (demande du 2026-12-06) : sinon elle s'ouvre vide. Garde-fou : 45 s.
+    // Reperes IGN demandes DES LE DEBUT du calcul, en meme temps que l'altimetrie (2026-12-06) :
+    // ils sont ainsi deja arrives, ou presque, quand le relief est pret. Meme emprise que la vue.
+    function _vsPreReperes(lat, lon, radiusM) {
+        try {
+            var c0 = _vsDest(lat, lon, radiusM, 0)[0], c180 = _vsDest(lat, lon, radiusM, 180)[0];
+            var cE = _vsDest(lat, lon, radiusM, 90)[1], cW = _vsDest(lat, lon, radiusM, 270)[1];
+            var n = Math.max(c0, c180), s = Math.min(c0, c180), e = Math.max(cE, cW), w = Math.min(cE, cW);
+            var base = 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&outputFormat=application/json'
+                + '&BBOX=' + s.toFixed(5) + ',' + w.toFixed(5) + ',' + n.toFixed(5) + ',' + e.toFixed(5) + ',urn:ogc:def:crs:EPSG::4326';
+            var dem = function(couche, max) {
+                var ac = (typeof AbortController === 'function') ? new AbortController() : null;
+                var to = setTimeout(function() { try { ac && ac.abort(); } catch(_e) {} }, 25000);
+                return fetch(base + '&TYPENAMES=' + couche + '&COUNT=' + max, ac ? { signal: ac.signal } : undefined)
+                    .then(function(r) { return r.ok ? r.json() : null; })
+                    .then(function(j) { clearTimeout(to); return (j && Array.isArray(j.features)) ? j.features : null; })
+                    .catch(function() { clearTimeout(to); return null; });
+            };
+            return { oro: dem('BDTOPO_V3:detail_orographique', 3000), hab: dem('BDTOPO_V3:zone_d_habitation', 3000),
+                     eau: (radiusM <= 10000) ? dem('BDTOPO_V3:cours_d_eau', 600) : Promise.resolve([]) };
+        } catch(_e2) { return null; }
+    }
     function _vsQuandPrets(res, suite) {
         if (!res || !res._enCours) { suite(); return; }
         var t0 = Date.now();
@@ -6271,9 +6318,22 @@
                 for (k = 1; k <= farM; k++) pts.push(_vsDest(lat, lon, radiusM + farStep * k, fb));
             }
         }
+        // RELIEF PROCHE (2026-12-06) : la grille reguliere n'a que quelques points dans les premieres
+        // centaines de metres, la ou l'angle de vue change le plus vite ; d'ou des marches d'escalier
+        // dans le panorama et des masques approximatifs. On ajoute, sur chaque rayon, des points
+        // serres pres de l'observateur. Ils affinent ce qui masque et le dessin du relief proche,
+        // sans changer la grille (donc ni le rendu sur la carte ni les vues enregistrees).
+        // au plus 30 % de points en plus ; ils couvrent a peu pres les cinq premiers anneaux
+        var presN = (stepM > 12) ? Math.max(0, Math.min(20, Math.round(0.3 * N), Math.floor(14000 / nRays))) : 0;
+        var presStep = presN ? Math.max(8, 5 * stepM / presN) : 0;
+        var presBase = pts.length;
+        for (r = 0; r < nRays && presN; r++) {
+            for (k = 1; k <= presN; k++) pts.push(_vsDest(lat, lon, presStep * k, bearings[r]));
+        }
         _vsProgShow('Altimetrie 0 / ' + pts.length + '...');
         // L'altitude du point d'observation est demandee d'abord, seule : sans elle (mer, hors
         // couverture IGN) le calcul n'a pas de sens, et on evite des dizaines de requetes inutiles.
+        var preRep = _vsPreReperes(lat, lon, radiusM);
         _vsFetchElev([[lat, lon]]).then(function(e0) {
             if (e0._manq && e0._manq.length) {
                 _vsProgHide();
@@ -6317,9 +6377,29 @@
                 var visArr = [];             // visibilite par echantillon (grille)
                 var bandMax = [];            // angle max visible par tranche de distance
                 var angArr = [], merArr = [], aMer = false;   // angle du sol et mer, par echantillon (dessin du relief)
+                var jp = 1, presD = [], presA = [], presV = [], presM = [];   // points fins du relief proche
                 for (var bb = 0; bb < NB; bb++) bandMax.push(-90);
                 for (k = 1; k <= N; k++) {
                     var d = stepM * k;
+                    // d'abord les points fins situes avant cet echantillon : ils masquent ce qui suit
+                    while (jp <= presN && presStep * jp < d - 0.5) {
+                        var fi2 = presBase + r * presN + (jp - 1), fdp = presStep * jp;
+                        var fmer = (manqSet[fi2] === 1) || (elev[fi2] <= 0.3);
+                        var fz = elev[fi2] - _vsCurv(fdp);
+                        var fsl = (fz - obsTot) / fdp;
+                        var fvis = (fsl >= maxSlope);
+                        var fa = Math.atan2(fz - obsTot, fdp) * 180 / Math.PI;
+                        presD.push(Math.round(fdp * 10) / 10); presA.push(Math.round(fa * 100) / 100);
+                        presV.push(fvis ? 1 : 0); presM.push(fmer ? 1 : 0);
+                        if (fvis) {
+                            if (fa > sky.ang) sky = { ang: fa, d: fdp };
+                            var fbi = 0;
+                            while (fbi < NB - 1 && fdp > BANDS[fbi]) fbi++;
+                            if (fa > bandMax[fbi]) bandMax[fbi] = fa;
+                        }
+                        if (fsl > maxSlope) maxSlope = fsl;
+                        jp++;
+                    }
                     var estMer = (manqSet[idx] === 1) || (elev[idx] <= 0.3);
                     merArr.push(estMer ? 1 : 0); if (estMer) aMer = true;
                     var z = elev[idx++] - _vsCurv(d);
@@ -6342,7 +6422,8 @@
                     maxAngAt.push(Math.atan(maxSlope) * 180 / Math.PI);
                 }
                 rayProf.push({ bearing: bearings[r], sky: sky, maxAng: maxAngAt,
-                               vis: visArr, bandMax: bandMax, ang: angArr, mer: aMer ? merArr : null });
+                               vis: visArr, bandMax: bandMax, ang: angArr, mer: aMer ? merArr : null,
+                               pres: presD.length ? { d: presD, a: presA, v: presV, m: presM } : null });
             }
             // Horizon au-dela du rayon : pour chaque rayon prolonge, l'angle le plus haut qui depasse
             // tout le relief du rayon calcule dans cette direction (sinon rien).
@@ -6393,7 +6474,7 @@
                 lat: lat, lon: lon, obsH: obsH, tgtH: tgtH, altManq: manq.length, nbPts: elev.length, obsElev: Math.round(elev[0]),
                 radiusM: radiusM, azC: P.azC, azW: P.azW, full: full,
                 stepM: stepM, N: N, nRays: nRays, rayStep: rayStep,
-                styleZones: !!P.styleZones, bandOut: BANDS, farSky: farSky,
+                styleZones: !!P.styleZones, bandOut: BANDS, farSky: farSky, _pre: preRep,
                 date: Date.now(), visPts: visPts, rayProf: rayProf, targets: tgt
             };
             _vsRenderPlani(res);
@@ -6612,20 +6693,26 @@
         for (r = 0; r < n; r++) {
             var p = rp[r], c = col(p.bearing);
             if (!c || !p.ang) continue;
-            var x0 = c[0], w = c[1] + 0.7, cur = H, trou = false, prevA = null, palier = -1;
-            for (k = 0; k < p.vis.length; k++) {
-                var a = p.ang[k];
-                if (!p.vis[k]) { trou = true; prevA = a; continue; }
-                var d = st * (k + 1);
+            var x0 = c[0], w = c[1] + 0.7, cur = H, trou = false, prevA = null, prevD = 0, palier = -1;
+            // sequence du proche au lointain : [distance, angle, visible, mer], points fins compris
+            var seq = [];
+            for (k = 0; k < p.vis.length; k++) seq.push([st * (k + 1), p.ang[k], p.vis[k] ? 1 : 0, (p.mer && p.mer[k]) ? 1 : 0]);
+            if (p.pres) {
+                for (k = 0; k < p.pres.d.length; k++) seq.push([p.pres.d[k], p.pres.a[k], p.pres.v[k], p.pres.m[k]]);
+                seq.sort(function(u, v) { return u[0] - v[0]; });
+            }
+            for (k = 0; k < seq.length; k++) {
+                var d = seq[k][0], a = seq[k][1];
+                if (!seq[k][2]) { trou = true; prevA = a; prevD = d; continue; }
                 var y = yy(p.bearing, (a >= p.sky.ang - 0.005) ? top[r] : a);
                 if (y < cur) {
                     var t = Math.pow(Math.min(1, d / R), 0.6), cr, cg, cb;
-                    if (p.mer && p.mer[k]) { cr = 104 + 60 * t; cg = 150 + 40 * t; cb = 190 + 25 * t; }
+                    if (seq[k][3]) { cr = 104 + 60 * t; cg = 150 + 40 * t; cb = 190 + 25 * t; }
                     else {
                         // pente le long du rayon : un versant qui monte face a l'observateur est plus clair
                         var zr = d * Math.tan(a * Math.PI / 180);
-                        var zp = (prevA === null) ? zr : (d - st) * Math.tan(prevA * Math.PI / 180);
-                        var pente = Math.max(-0.7, Math.min(0.9, (zr - zp) / st));
+                        var zp = (prevA === null) ? zr : prevD * Math.tan(prevA * Math.PI / 180);
+                        var pente = Math.max(-0.7, Math.min(0.9, (zr - zp) / Math.max(1, d - prevD)));
                         var lum = 0.86 + 0.34 * pente;
                         cr = (46 + 104 * t) * lum; cg = (120 + 60 * t) * lum; cb = (60 + 145 * t) * (0.9 + 0.1 * lum);
                     }
@@ -6638,7 +6725,7 @@
                     palier = pal;
                     cur = y;
                 }
-                trou = false; prevA = a;
+                trou = false; prevA = a; prevD = d;
             }
             // filet de crete sur le ciel
             if (cur < H) { ctx.fillStyle = 'rgba(25,50,35,0.8)'; ctx.fillRect(x0, cur - 0.8, w, 1.5); }
@@ -7522,13 +7609,17 @@
             if (!pReady) return;
             var parent = pano.parentElement;
             var ar = pImg.naturalWidth / Math.max(1, pImg.naturalHeight);
-            if (_vsEnlarged && _vsMode !== 'persp') {
+            // Sur telephone, meme sans "Agrandir" : un panorama de 360 deg force a la largeur de
+            // l'ecran ne fait qu'une cinquantaine de pixels de haut, les noms y sont illisibles
+            // (2026-12-06). Il est donc rendu a une hauteur lisible et defile en largeur.
+            var _etroit = window.innerWidth <= 768;
+            if ((_vsEnlarged || _etroit) && _vsMode !== 'persp') {
                 // Agrandi + panoramique: rendu a une HAUTEUR confortable, le
                 // panorama deborde en largeur -> defilement horizontal. Sinon
                 // un panorama large force a la largeur de l'ecran est ecrase
                 // et illisible sur mobile.
-                var ph = Math.max(180, Math.round(Math.min(
-                    window.innerHeight * 0.40, 380)));
+                var ph = _vsEnlarged ? Math.max(180, Math.round(Math.min(
+                    window.innerHeight * 0.40, 380))) : 170;
                 var pw = Math.round(ph * ar);
                 var capW = pImg.naturalWidth * 2;   // pas d'upscale au-dela de 2x
                 if (pw > capW) { pw = capW; ph = Math.round(pw / ar); }
@@ -9298,7 +9389,7 @@
             zone.communes.forEach(function(c) {
                 (c.polygons || []).forEach(function(poly) {
                     L.polygon(poly, {
-                        color: '#8b4513', weight: 2, fill: false,
+                        color: '#262330', weight: 1.5, fill: false,
                         dashArray: '6,4', interactive: false
                     }).addTo(group);
                 });
@@ -9306,7 +9397,7 @@
             _zoneLayer = group.addTo(map);
         } else {
             _zoneLayer = L.rectangle(bb, {
-                color: '#8b4513', weight: 3, fill: false,
+                color: '#262330', weight: 2, fill: false,
                 dashArray: '8,4', interactive: false
             }).addTo(map);
         }
