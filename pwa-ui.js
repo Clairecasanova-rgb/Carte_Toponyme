@@ -6201,6 +6201,18 @@
         };
     }
 
+    // La vue camera ne s'ouvre pas tant que les reperes (sommets, cols, villages) et le patrimoine
+    // ne sont pas revenus (demande du 2026-12-06) : sinon elle s'ouvre vide. Garde-fou : 45 s.
+    function _vsQuandPrets(res, suite) {
+        if (!res || !res._enCours) { suite(); return; }
+        var t0 = Date.now();
+        _vsProgShow('Réception des repères…');
+        var iv = setInterval(function() {
+            if (res._enCours && Date.now() - t0 < 45000) return;
+            clearInterval(iv); _vsProgHide();
+            suite();
+        }, 250);
+    }
     function _vsCompute(P) {
         var lat = P.lat, lon = P.lon, radiusM = P.radiusM, obsH = P.obsH;
         var tgtH = Math.max(0, P.tgtH || 0);   // hauteur de ce qui est regarde (0 = le sol)
@@ -6399,14 +6411,10 @@
             // le modal de calibrage automatiquement (Soleil/Marche/Repere).
             if (window._vsAutoCam) {
                 window._vsAutoCam = false;
-                setTimeout(function() {
-                    _vsCameraView(res);
-                    setTimeout(function() {
-                        var cal = document.getElementById('pwaCamCal');
-                        if (cal) cal.click();
-                    }, 600);
-                }, 300);
+                res._ouvrirCam = true;   // la camera s'ouvrira a la fin de la reception (voir plus bas)
             }
+            res._enCours = true;
+            if (typeof res._setInfo === 'function') res._setInfo();
             // Enrichissement asynchrone: sommets nommes (OSM) puis Patrimoine
             // (sequentiel pour ne pas cumuler deux series d'altimetrie).
             _vsFetchPeaks(res, function(pk) {
@@ -6429,6 +6437,18 @@
                 }
                 if (typeof res._setPano === 'function') res._setPano();
                 _vsFetchPatrimoine(res, function(pa) {
+                    res._enCours = false;
+                    if (typeof res._setInfo === 'function') res._setInfo();
+                    if (res._ouvrirCam) {
+                        res._ouvrirCam = false;
+                        setTimeout(function() {
+                            _vsCameraView(res);
+                            setTimeout(function() {
+                                var cal = document.getElementById('pwaCamCal');
+                                if (cal) cal.click();
+                            }, 600);
+                        }, 200);
+                    }
                     if (pa && pa.length && _vsLayer) {
                         pa.forEach(function(p) {
                             L.marker([p.lat, p.lon], {
@@ -7253,14 +7273,14 @@
         };
         // Vue Camera (realite augmentee legere) : flux camera + cap boussole
         // + overlay approximatif des elements visibles + liste du secteur.
-        m.querySelector('#pwaVScam').onclick = function() { _vsCameraView(res); };
+        m.querySelector('#pwaVScam').onclick = function() { _vsQuandPrets(res, function() { _vsCameraView(res); }); };
         var camCalBtn = m.querySelector('#pwaVScamCal');
         if (camCalBtn) camCalBtn.onclick = function() {
             // Az de la perspective courante (modifiable par le slider direction)
             var az = (typeof res.perspAz === 'number')
                 ? ((res.perspAz % 360) + 360) % 360 : 0;
             var fov = (typeof res.perspFov === 'number') ? res.perspFov: null;
-            _vsCameraView(res, { calibAz: az, calibFov: fov });
+            _vsQuandPrets(res, function() { _vsCameraView(res, { calibAz: az, calibFov: fov }); });
         };
         // Telecharger en local: PNG du panorama + JSON des donnees de la vue
         m.querySelector('#pwaVSdl').onclick = function() {
@@ -7599,6 +7619,10 @@
             if (res.patrimoine) t.push(res.patrimoine.length + ' patrimoine, ' + vis(res.patrimoine) + ' visible' + (vis(res.patrimoine) > 1 ? 's' : ''));
             else if (res.peaks) t.push('patrimoine : en cours…');
             el.textContent = t.join(' · ') + '. Seuls les visibles figurent sur la vue.';
+            ['#pwaVScam', '#pwaVScamCal'].forEach(function(sel) {
+                var bt = m.querySelector(sel);
+                if (bt) bt.style.opacity = res._enCours ? '0.45' : '1';
+            });
         }
         majInfo();
         res._setInfo = majInfo;
