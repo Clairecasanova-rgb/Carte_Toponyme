@@ -673,33 +673,42 @@ async function precacheUrls(urls, port, targetCacheName) {
     const cache = await caches.open(targetCacheName || TILE_CACHE);
     let done = 0;
     const errors = [];
-    // Limite la concurrence pour ne pas saturer le reseau / le serveur tuile
-    const CONCURRENT = 8;
-    let idx = 0;
-    async function worker() {
-        while (idx < urls.length) {
-            const i = idx++;
-            const u = urls[i];
-            try {
-                const existing = await cache.match(u);
-                if (existing) { done++; continue; }
-                // Fetch LISIBLE (cors) pour que la tuile soit recadrable par
-                // _ancestorTile (zoom/dezoom sans trou). Repli no-cors si refus.
-                const resp = await _fetchTileReadable(u);
-                if (resp && (resp.ok || resp.type === 'opaque')) await cache.put(u, resp);
-                done++;
-            } catch (e) {
-                errors.push({ url: u, error: e.message });
-            }
-            // Progress chaque 50
-            if (port && done % 50 === 0) {
-                port.postMessage({ progress: done, total: urls.length });
+    // Deux files (2026-12-06) : les serveurs de l'IGN acceptent un debit eleve (24 tuiles a la
+    // fois), les autres (OpenStreetMap, Esri...) restent a un rythme lent (6), leurs conditions
+    // d'usage proscrivant le telechargement en masse. Avant : 8 a la fois, tous serveurs confondus.
+    const rapides = [], lentes = [];
+    urls.forEach(u => { (/^https?:\/\/[^\/]*(geopf\.fr|ign\.fr)\//i.test(u) ? rapides : lentes).push(u); });
+    let dernierEnvoi = 0;
+    function file(liste, nb) {
+        let idx = 0;
+        async function worker() {
+            while (idx < liste.length) {
+                const u = liste[idx++];
+                try {
+                    const existing = await cache.match(u);
+                    if (existing) { done++; }
+                    else {
+                        // Fetch LISIBLE (cors) pour que la tuile soit recadrable par
+                        // _ancestorTile (zoom/dezoom sans trou). Repli no-cors si refus.
+                        const resp = await _fetchTileReadable(u);
+                        if (resp && (resp.ok || resp.type === 'opaque')) await cache.put(u, resp);
+                        done++;
+                    }
+                } catch (e) {
+                    errors.push({ url: u, error: e.message });
+                }
+                // Progression toutes les 50 tuiles
+                if (port && done - dernierEnvoi >= 50) {
+                    dernierEnvoi = done;
+                    port.postMessage({ progress: done, total: urls.length });
+                }
             }
         }
+        const ws = [];
+        for (let k = 0; k < Math.min(nb, liste.length); k++) ws.push(worker());
+        return Promise.all(ws);
     }
-    const workers = [];
-    for (let k = 0; k < CONCURRENT; k++) workers.push(worker());
-    await Promise.all(workers);
+    await Promise.all([file(rapides, 24), file(lentes, 6)]);
     if (port) port.postMessage({ progress: done, total: urls.length, done: true, errors: errors.length });
 }
 

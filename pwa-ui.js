@@ -8144,14 +8144,25 @@
         getCacheStats().then(function(s) {
             var statsEl = document.getElementById('pwaMStats');
             if (!statsEl) return;
-            if (!s) { statsEl.textContent = 'Service Worker non actif. Recharge la page en HTTPS.'; return; }
-            statsEl.innerHTML =
-                '<strong>Cache local (' + s.version + ')</strong><br>' +
-                'Tuiles: ' + s.tiles + '<br>' +
-                (s.context ? 'Contexte Corse (installe) : ' + s.context + ' tuiles<br>' : '') +
-                'Photos: ' + s.photos + '<br>' +
-                'API: ' + s.api + '<br>' +
-                'Cartes HTML: ' + s.html;
+            if (!s) { statsEl.textContent = 'Service Worker non actif. Recharger la page en HTTPS.'; return; }
+            // Une seule ligne utile : ce qui est disponible sans reseau. Le detail technique (version du
+            // cache, appels API, pages) reste dans "Consulter / gerer le cache hors-ligne".
+            var nbT = (parseInt(s.tiles, 10) || 0) + (parseInt(s.context, 10) || 0);
+            var nbP = parseInt(s.photos, 10) || 0;
+            statsEl.textContent = nbT
+                ? ('Disponible hors ligne : fond de carte (' + nbT.toLocaleString('fr-FR') + ' tuiles)' + (nbP ? ' et ' + nbP + ' photo' + (nbP > 1 ? 's' : '') : '') + '.')
+                : 'Aucun fond de carte enregistré pour l’usage hors ligne.';
+            // taille occupee sur l'appareil (toutes donnees de la carte : tuiles, photos, pages)
+            try {
+                if (navigator.storage && navigator.storage.estimate) {
+                    navigator.storage.estimate().then(function(e) {
+                        if (!e || !e.usage || !document.getElementById('pwaMStats')) return;
+                        var mo = e.usage / 1048576;
+                        var txt = mo >= 1024 ? (mo / 1024).toFixed(1).replace('.', ',') + ' Go' : Math.round(mo) + ' Mo';
+                        statsEl.textContent += ' Espace occupé sur l’appareil : ' + txt + '.';
+                    }).catch(function() {});
+                }
+            } catch(_e) {}
         });
 
         document.getElementById('pwaMInstall').onclick = function() { m.remove(); openInstallFlow(); };
@@ -8181,8 +8192,8 @@
             updateStatusBadge();
             m.remove();
             showToast(newState
-                ? 'Mode test hors-ligne ACTIVE. Tes modifs iront en queue.'
-                : 'Mode test desactive. Retour en mode normal.', 5000);
+                ? 'Mode test hors ligne activé. Les modifications sont mises en attente.'
+                : 'Mode test désactivé. Retour au mode normal.', 5000);
             // Si on revient en ligne et qu'il y a des items en queue, replay auto
             if (!newState && navigator.onLine) setTimeout(autoReplay, 500);
         };
@@ -8191,7 +8202,7 @@
             location.reload();
         };
         document.getElementById('pwaMUpdate').onclick = function() {
-            if (!confirm('Forcer une mise a jour PWA ? Le cache et le Service Worker seront supprimes, la page rechargee avec la derniere version. Tu auras besoin de reseau au prochain demarrage.')) return;
+            if (!confirm('Forcer une mise à jour ? Le cache et le Service Worker seront supprimés, puis la page rechargée avec la dernière version. Une connexion sera nécessaire au prochain démarrage.')) return;
             m.remove();
             // 1. Desinstaller tous les SW
             var swPromise = navigator.serviceWorker && navigator.serviceWorker.getRegistrations
@@ -8461,6 +8472,16 @@
         var bounds = customBounds || (existingZone ? L.latLngBounds(existingZone.bounds[0], existingZone.bounds[1]) : map.getBounds());
         var isCustom = !!customBounds;
         var curZoom = map.getZoom();
+        // zoom le plus fin servi en ligne par les fonds de carte (plafonne a 19)
+        var hdMax = 0;
+        try {
+            map.eachLayer(function(l) {
+                if (!(l instanceof L.TileLayer) || !l.options) return;
+                var sm = (l.options._pwaServerMax != null) ? l.options._pwaServerMax : (l.options.maxNativeZoom != null ? l.options.maxNativeZoom : l.options.maxZoom);
+                if (typeof sm === 'number' && sm > hdMax) hdMax = sm;
+            });
+        } catch(_e) {}
+        hdMax = Math.max(17, Math.min(19, hdMax || 19));
         // Defaults: si une zone existe deja, repartir de ses zooms ; sinon
         // valeurs par defaut min 14 / max 18.
         var minZ = existingZone ? existingZone.zmin: 14;
@@ -8510,8 +8531,16 @@
 
             '<div style="margin-bottom:14px;font-size:12px;color:var(--ink2,#5a3a1a);">' +
             '<div style="font-weight:600;margin-bottom:6px;">Source de la zone:</div>' +
+            // Quand une zone est deja enregistree, c'est ELLE (et ses zooms) que la fenetre reprend :
+            // on le dit, au lieu d'afficher "zone visible" a tort (2026-12-06). La zone visible a
+            // l'ecran devient un vrai choix, qui recalcule l'estimation.
+            ((existingZone && !isCustom)
+                ? '<label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;">' +
+                  '<input type="radio" name="pwaZoneSrc" value="existante" checked> Zone déjà enregistrée (zooms ' + existingZone.zmin + ' à ' + existingZone.zmax + ')' +
+                  '</label>'
+                : '') +
             '<label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;">' +
-            '<input type="radio" name="pwaZoneSrc" value="visible"' + (isCustom ? '' : ' checked') + '> Zone visible courante' +
+            '<input type="radio" name="pwaZoneSrc" value="visible"' + ((isCustom || existingZone) ? '' : ' checked') + '> Zone visible à l’écran' +
             '</label>' +
             '<label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;">' +
             '<input type="radio" name="pwaZoneSrc" value="draw"' + (isCustom && !_pendingCommunePolys ? ' checked' : '') + '> Dessiner manuellement un rectangle' +
@@ -8527,6 +8556,14 @@
                 bounds.getNorth().toFixed(3) + ',' + bounds.getEast().toFixed(3) + '</div>' : '') +
             '</div>' +
 
+            // Qualite : un choix simple qui regle les deux zooms (2026-12-06). HD = jusqu'au zoom le plus
+            // fin que les couches servent en ligne, pour retrouver hors ligne le meme detail.
+            '<label style="display:block;font-size:12px;color:var(--ink2,#5a3a1a);margin-bottom:10px;">Qualité<br>' +
+            '<select id="pwaQual" style="width:100%;padding:7px;border:1px solid #ccc;border-radius:4px;">' +
+            '<option value="std">Standard (zoom jusqu’à 17)</option>' +
+            '<option value="hd">HD, comme en ligne (zoom jusqu’à ' + hdMax + ')</option>' +
+            '<option value="perso">Personnalisé</option>' +
+            '</select></label>' +
             '<div style="display:flex;gap:10px;margin-bottom:14px;">' +
             '<label style="flex:1;font-size:12px;color:var(--ink2,#5a3a1a);">Zoom min<br><input type="number" id="pwaZmin" min="6" max="20" value="' + minZ + '" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:4px;"></label>' +
             '<label style="flex:1;font-size:12px;color:var(--ink2,#5a3a1a);">Zoom max<br><input type="number" id="pwaZmax" min="6" max="20" value="' + maxZ + '" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:4px;"></label>' +
@@ -8656,8 +8693,21 @@
             };
         }
 
-        document.getElementById('pwaZmin').oninput = updateEstim;
-        document.getElementById('pwaZmax').oninput = updateEstim;
+        document.getElementById('pwaZmin').oninput = function() { try { majQual(); } catch(_e) {} updateEstim(); };
+        document.getElementById('pwaZmax').oninput = function() { majQual(); updateEstim(); };
+        // le choix de qualite regle les zooms ; une saisie a la main le passe sur "Personnalise"
+        var qualEl = document.getElementById('pwaQual');
+        function majQual() {
+            var z1 = parseInt(document.getElementById('pwaZmin').value, 10), z2 = parseInt(document.getElementById('pwaZmax').value, 10);
+            qualEl.value = (z1 === 14 && z2 === 17) ? 'std' : ((z1 === 14 && z2 === hdMax) ? 'hd' : 'perso');
+        }
+        qualEl.onchange = function() {
+            if (qualEl.value === 'perso') return;
+            document.getElementById('pwaZmin').value = 14;
+            document.getElementById('pwaZmax').value = (qualEl.value === 'hd') ? hdMax : 17;
+            updateEstim();
+        };
+        majQual();
         var _ctxSelEl = document.getElementById('pwaCorseCtx');
         if (_ctxSelEl) _ctxSelEl.onchange = updateEstim;
         m.querySelectorAll('input.pwaLayerCb').forEach(function(cb) { cb.onchange = updateEstim; });
@@ -8686,7 +8736,20 @@
                         _pendingCommunePolys = null;
                         m.remove();
                         openPrecacheModal();
+                        return;
                     }
+                    // la zone devient reellement ce qui est a l'ecran, en qualite HD par defaut
+                    bounds = map.getBounds();
+                    document.getElementById('pwaZmin').value = 14;
+                    document.getElementById('pwaZmax').value = hdMax;
+                    try { majQual(); } catch(_e) {}
+                    updateEstim();
+                } else if (r.value === 'existante' && r.checked && existingZone) {
+                    bounds = L.latLngBounds(existingZone.bounds[0], existingZone.bounds[1]);
+                    document.getElementById('pwaZmin').value = existingZone.zmin;
+                    document.getElementById('pwaZmax').value = existingZone.zmax;
+                    try { majQual(); } catch(_e) {}
+                    updateEstim();
                 }
             };
         });
@@ -9140,8 +9203,8 @@
                 console.log('[PWA] Stockage persistant: ' + (granted ? 'ACCORDE' : 'refuse'));
                 if (verbose) {
                     showToast(granted
-                        ? 'Stockage persistant active: tes tuiles ne seront plus evincees automatiquement.'
-                        : 'Stockage persistant refuse. Installe la carte sur l\'ecran d\'accueil pour l\'obtenir.', 6000);
+                        ? 'Stockage persistant activé : les tuiles ne seront plus effacées automatiquement.'
+                        : 'Stockage persistant refusé. Installer la carte sur l\'écran d\'accueil permet de l\'obtenir.', 6000);
                 }
                 return granted;
             }).catch(function() { return false; });
@@ -9235,7 +9298,7 @@
             zone.communes.forEach(function(c) {
                 (c.polygons || []).forEach(function(poly) {
                     L.polygon(poly, {
-                        color: '#8b4513', weight: 2, fillOpacity: 0.10,
+                        color: '#8b4513', weight: 2, fill: false,
                         dashArray: '6,4', interactive: false
                     }).addTo(group);
                 });
@@ -9243,7 +9306,7 @@
             _zoneLayer = group.addTo(map);
         } else {
             _zoneLayer = L.rectangle(bb, {
-                color: '#8b4513', weight: 3, fillOpacity: 0.10,
+                color: '#8b4513', weight: 3, fill: false,
                 dashArray: '8,4', interactive: false
             }).addTo(map);
         }
@@ -9399,6 +9462,8 @@
         ch.port1.onmessage = function(ev) {
             var d = ev.data;
             if (d.progress === undefined) return;
+            window._pwaPcVu = Date.now();          // le telechargement avance (voir _pwaPcReprise)
+            if (d.done) _pwaPcFin();
             var pct = d.total ? Math.round((d.progress / d.total) * 100) : 0;
             // Progression: barre dans la modale si ouverte, sinon bandeau leger
             // (cas du pre-cache declenche a l'installation, sans modale).
@@ -9474,9 +9539,68 @@
         // context=true -> le SW range ces tuiles dans CTX_CACHE (preserve au
         // vidage de cache sauf choix explicite de l'utilisateur).
         var _isCtx = (precacheTag === 'corse-light' || precacheTag === 'corse-full');
+        // Le travail en cours est note (zone, zooms, couches) pour pouvoir le REPRENDRE si Android
+        // suspend la page ; l'ecran est maintenu allume tant que la carte reste au premier plan.
+        try {
+            if (bounds && typeof bounds.getSouth === 'function') {
+                var _anc = null;
+                try { _anc = JSON.parse(localStorage.getItem('pwaPrecacheEnCours') || 'null'); } catch(_e) {}
+                localStorage.setItem('pwaPrecacheEnCours', JSON.stringify({
+                    b: [[bounds.getSouth(), bounds.getWest()], [bounds.getNorth(), bounds.getEast()]],
+                    zmin: zmin, zmax: zmax, corse: includeCorse || null, couches: customLayerUrls || null,
+                    projets: projectIds || null, tag: precacheTag || null, nom: precacheLabel || null,
+                    fin: deepLayerSpec || null, t: (_anc && _anc.t) || Date.now(), n: (_anc && _anc.n) || 0
+                }));
+            }
+        } catch(_e2) {}
+        window._pwaPcVu = Date.now();
+        _pwaPcEcran(true);
         navigator.serviceWorker.controller.postMessage(
             { type: 'PRECACHE_URLS', urls: allUrls, context: _isCtx }, [ch.port2]);
     }
+    // Ecran maintenu allume pendant un telechargement hors ligne (relache a la fin).
+    var _pwaPcVerrou = null;
+    function _pwaPcEcran(on) {
+        try {
+            if (on) {
+                if (_pwaPcVerrou || !(navigator.wakeLock && navigator.wakeLock.request)) return;
+                navigator.wakeLock.request('screen').then(function(v) {
+                    _pwaPcVerrou = v;
+                    try { v.addEventListener('release', function() { _pwaPcVerrou = null; }); } catch(_e) {}
+                }).catch(function() {});
+            } else if (_pwaPcVerrou) {
+                var v0 = _pwaPcVerrou; _pwaPcVerrou = null;
+                try { v0.release(); } catch(_e) {}
+            }
+        } catch(_e2) {}
+    }
+    function _pwaPcFin() {
+        try { localStorage.removeItem('pwaPrecacheEnCours'); } catch(_e) {}
+        _pwaPcEcran(false);
+    }
+    // Reprise d'un telechargement interrompu (page suspendue, ecran eteint, application quittee).
+    // Les tuiles deja recues ne sont pas redemandees : le service worker les saute. Pas de reprise
+    // si le telechargement avance encore, s'il a plus d'un jour, ou apres cinq tentatives.
+    function _pwaPcReprise() {
+        var job = null;
+        try { job = JSON.parse(localStorage.getItem('pwaPrecacheEnCours') || 'null'); } catch(_e) { job = null; }
+        if (!job || !job.b) return;
+        if (Date.now() - (window._pwaPcVu || 0) < 20000) { _pwaPcEcran(true); return; }
+        if (Date.now() - (job.t || 0) > 86400000 || (job.n || 0) >= 5) { _pwaPcFin(); return; }
+        if (!(navigator.serviceWorker && navigator.serviceWorker.controller) || navigator.onLine === false) return;
+        var map = findLeafletMap();
+        if (!map) return;
+        job.n = (job.n || 0) + 1;
+        try { localStorage.setItem('pwaPrecacheEnCours', JSON.stringify(job)); } catch(_e2) {}
+        showToast('Reprise du téléchargement hors ligne interrompu…', 5000);
+        try {
+            startPrecache(map, L.latLngBounds(job.b[0], job.b[1]), job.zmin, job.zmax, job.corse, job.couches, job.projets, job.tag, job.nom, job.fin);
+        } catch(_e3) {}
+    }
+    document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') setTimeout(_pwaPcReprise, 1500);
+    });
+    setTimeout(_pwaPcReprise, 9000);
 
     // ===== Bandeau de progression leger (pre-cache sans modale) =====
     // Utilise quand le pre-cache est declenche depuis le flux d'installation
@@ -9496,7 +9620,7 @@
             (document.body || document.documentElement).appendChild(b);
         }
         if (done) {
-            b.innerHTML = 'Fonds Corse hors-ligne pret (' + progress + ' tuiles' +
+            b.innerHTML = 'Fond de carte hors ligne prêt (' + progress + ' tuiles' +
                 (errors ? ', ' + errors + ' erreurs' : '') + ')';
             setTimeout(function() { if (b.parentNode) b.parentNode.removeChild(b); }, 5000);
             return;
@@ -9504,7 +9628,7 @@
         b.innerHTML =
             '<span style="display:inline-block;width:60px;height:6px;background:rgba(255,255,255,0.25);border-radius:3px;overflow:hidden;">' +
             '<span style="display:block;height:100%;width:' + pct + '%;background:#27ae60;transition:width .3s;"></span></span>' +
-            '<span>Telechargement fonds Corse ' + pct + '% (' + progress + '/' + total + ')</span>';
+            '<span>Téléchargement hors ligne ' + pct + ' % (' + progress + '/' + total + ')</span>';
     }
 
     // ===== Pre-cache Corse complete (declenche a l'installation) =====
@@ -9522,7 +9646,7 @@
             return;
         }
         if (!map || !swReady) {
-            showToast('Pre-cache Corse impossible (carte ou Service Worker non pret). Reessaie via "Pre-charger une zone".', 7000);
+            showToast('Préchargement de la Corse impossible (carte ou Service Worker non prêt). Réessayer par « Pré-charger une zone ».', 7000);
             return;
         }
         // Jeu de couches DETERMINISTE (independant des calques affiches) :
@@ -9689,7 +9813,7 @@
 
         document.getElementById('pwaRReset').onclick = function() {
             try { localStorage.removeItem(cur.key); } catch(_e) {}
-            showToast('Nom par defaut restaure. Recharge pour appliquer.');
+            showToast('Nom par défaut rétabli. Recharger la page pour l\'appliquer.');
             m.remove();
             if (onSave) onSave(null);
         };
@@ -9895,7 +10019,7 @@
                 if (choice.outcome === 'accepted') {
                     showToast('Raccourci installe');
                 } else {
-                    showToast('Installation annulee. Tu peux reessayer plus tard.');
+                    showToast('Installation annulée. Elle peut être relancée plus tard.');
                     // Le prompt natif est consomme une fois ; on le re-capturera
                     // si le browser redeclenche beforeinstallprompt
                 }
@@ -9987,11 +10111,11 @@
                     showIosInstallModal();
                 } else {
                     // Chrome / Android: afficher instructions manuelles
-                    alert('L\'installation n\'a pas ete proposee automatiquement.\n\n' +
-                          'Pour installer manuellement:\n' +
-                          '1. Ouvre le menu Chrome (3 points en haut a droite)\n' +
-                          '2. Choisis "Installer l\'application" ou "Ajouter a l\'ecran d\'accueil"\n' +
-                          '3. Confirme avec ton nom personnalise');
+                    alert('L\'installation n\'a pas été proposée automatiquement.\n\n' +
+                          'Pour installer à la main :\n' +
+                          '1. Ouvrir le menu de Chrome (trois points en haut à droite)\n' +
+                          '2. Choisir « Installer l\'application » ou « Ajouter à l\'écran d\'accueil »\n' +
+                          '3. Confirmer avec le nom personnalisé');
                 }
             }
         }, interval);
@@ -11327,10 +11451,10 @@
             nm = (nm || 'Anonyme').trim().slice(0, 40);
             try { localStorage.setItem('pwaLiveName', nm); } catch(_e) {}
         }
-        if (!confirm('Partager ta position EN DIRECT avec les utilisateurs de cette carte ?\n\n'
-            + '- Visible tant que l\'app reste ouverte (arriere-plan/verrouille = position figee)\n'
-            + '- Expire automatiquement apres 3 min sans maj\n'
-            + '- Arret a tout moment via le bouton Position')) return;
+        if (!confirm('Partager la position en direct avec les utilisateurs de cette carte ?\n\n'
+            + '- Visible tant que l\'application reste ouverte (en arrière-plan ou écran verrouillé, la position se fige)\n'
+            + '- Expire automatiquement après 3 min sans mise à jour\n'
+            + '- Arrêt à tout moment par le bouton Position')) return;
         _liveOn = true;
         _liveLastSent = 0;
         _liveWatch = navigator.geolocation.watchPosition(function(pos) {
@@ -14580,6 +14704,15 @@
             FF + '.pwaDescChamp{margin:18px 0 8px 0!important;}' +
             // etiquettes (tags) en gris-bleu, dans les formulaires comme dans les fiches (demande du 2026-12-05)
             'html body .user-category-tag.user-category-tag.user-category-tag,html body #drawTagsContainer#drawTagsContainer>span{background:#e7ecf1!important;color:#3d4a57!important;border:1px solid #c9d3dc!important;}' +
+            // fenetre de detail d'un terme du lexique : meme habillage clair que les autres fenetres (2026-12-06)
+            'html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-content{background:#fbfbfa!important;color:#262330!important;border:0!important;border-radius:10px!important;box-shadow:0 8px 30px rgba(0,0,0,.28)!important;font-family:var(--sans,Archivo,Segoe UI,sans-serif)!important;}html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-titre{color:#262330!important;font:600 18px/1.3 var(--sans,Archivo,Segoe UI,sans-serif)!important;}html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-close{background:none!important;border:0!important;color:#8a7f76!important;box-shadow:none!important;}html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-variantes{color:#8a7f76!important;}html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-variantes strong{color:#262330!important;font-weight:600!important;}html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-def{background:none!important;border:0!important;border-top:1px solid #e0e4e3!important;border-radius:0!important;padding:10px 0!important;margin:0!important;box-shadow:none!important;}html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-def-texte{color:#262330!important;}html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-def-source{color:#8a7f76!important;}html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-nodef{color:#8a7f76!important;}html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-cat{border-top:1px solid #e0e4e3!important;padding-top:10px!important;margin-bottom:0!important;}html body #lexiqueModal#lexiqueModal#lexiqueModal .lexique-modal-cat span{background:none!important;border:0!important;border-radius:0!important;padding:0!important;color:#8a7f76!important;font-weight:400!important;}' +
+            // Le bouton des calques est masque par la carte quand le panneau est agrandi (classe
+            // panel-is-expanded sur le body). Cette classe restait posee apres fermeture ou masquage
+            // du panneau (par exemple a l'ouverture d'une fiche) : le bouton ne revenait plus.
+            // Il n'est desormais masque que si le panneau est reellement ouvert ET agrandi (2026-12-06).
+            'html body.panel-is-expanded:has(#searchContainer.collapsed) #modernLayerControl#modernLayerControl,' +
+            'html body.panel-is-expanded:not(:has(#searchContainer.panel-expanded)) #modernLayerControl#modernLayerControl,' +
+            'html body.panel-is-expanded.detail-open #modernLayerControl#modernLayerControl{display:block!important;}' +
             // le bouton + des etiquettes, dans la meme teinte
             'html body #cfEditTagAddBtn#cfEditTagAddBtn,html body #drawTagInput#drawTagInput+button{background:#e7ecf1!important;color:#3d4a57!important;border:1px solid #c9d3dc!important;}' +
             FF + '.hypotheses-header{border-left:0!important;padding-left:0!important;color:#262330!important;}' +
@@ -15047,4 +15180,83 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(pose, 900); });
     else setTimeout(pose, 900);
+})();
+
+// =====================================================================
+// pwaUneFenetreEnBas : sur telephone, le panneau des rasters, la fiche et la fenetre de resume
+// occupent le meme bas d'ecran et se recouvraient (2026-12-06). Regle : la derniere fenetre ouverte
+// reste seule. Ouvrir la fiche ou le resume ferme les rasters ; ouvrir les rasters ferme la fiche
+// et le resume.
+// =====================================================================
+(function pwaUneFenetreEnBas() {
+    if (window._pwaUneFenetreEnBas) return;
+    window._pwaUneFenetreEnBas = true;
+    var etroit = window.matchMedia ? window.matchMedia('(max-width: 768px)') : null;
+    function petit() { return !etroit || etroit.matches; }
+    function fermeRasters() {
+        var r = document.getElementById('rasterMgrModal');
+        if (!r) return;
+        var x = document.getElementById('rasterMgrClose');
+        if (x) x.click();
+        r = document.getElementById('rasterMgrModal');
+        if (r) r.remove();
+    }
+    function ficheOuverte() { var p = document.getElementById('modernDetailPanel'); return !!(p && p.classList.contains('open')); }
+    function resumeOuvert() { var m = document.getElementById('detailCustomModal'); return !!(m && m.classList.contains('active')); }
+    function demarre() {
+        var pan = document.getElementById('modernDetailPanel'), mod = document.getElementById('detailCustomModal');
+        if (!pan || !mod || !document.body) { setTimeout(demarre, 900); return; }
+        var avantF = ficheOuverte(), avantR = resumeOuvert();
+        try {
+            var surClasse = function () {
+                var f = ficheOuverte(), r = resumeOuvert();
+                // une fiche ou un resume vient de s'ouvrir : les rasters cedent la place
+                if (petit() && ((f && !avantF) || (r && !avantR))) fermeRasters();
+                avantF = f; avantR = r;
+            };
+            new MutationObserver(surClasse).observe(pan, { attributes: true, attributeFilter: ['class'] });
+            new MutationObserver(surClasse).observe(mod, { attributes: true, attributeFilter: ['class'] });
+            // le panneau des rasters vient de s'ouvrir : la fiche et le resume cedent la place.
+            // (il n'est pas toujours pose dans le body : on surveille sa presence, pas son insertion)
+            var avantRas = !!document.getElementById('rasterMgrModal');
+            setInterval(function () {
+                var ras = !!document.getElementById('rasterMgrModal');
+                if (ras && !avantRas && petit()) {
+                    try { if (resumeOuvert() && typeof window.closeDetailModal === 'function') window.closeDetailModal(); } catch (e) {}
+                    try { if (ficheOuverte() && typeof window.closeModernDetail === 'function') window.closeModernDetail(); } catch (e2) {}
+                    avantF = ficheOuverte(); avantR = resumeOuvert();
+                }
+                avantRas = ras;
+            }, 300);
+        } catch (e3) {}
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(demarre, 900); });
+    else setTimeout(demarre, 900);
+})();
+
+// =====================================================================
+// pwaCalquesGarde : le bouton des calques est masque par la carte tant que le body porte la
+// classe "panel-is-expanded" (panneau agrandi). Cette classe restait parfois posee alors que le
+// panneau n'etait plus a l'ecran : le bouton des calques avait disparu (signale le 2026-12-06).
+// Garde : si la classe est la mais que le panneau n'est pas reellement ouvert en grand pendant
+// deux controles de suite, l'etat "agrandi" est remis a zero.
+// =====================================================================
+(function pwaCalquesGarde() {
+    if (window._pwaCalquesGarde) return;
+    window._pwaCalquesGarde = true;
+    var suite = 0;
+    setInterval(function () {
+        var b = document.body, sc = document.getElementById('searchContainer');
+        if (!b || !sc || !b.classList.contains('panel-is-expanded')) { suite = 0; return; }
+        var cs = getComputedStyle(sc), r = sc.getBoundingClientRect();
+        var enGrand = cs.display !== 'none' && cs.visibility !== 'hidden' && !sc.classList.contains('collapsed')
+            && r.height > window.innerHeight * 0.6 && r.top < window.innerHeight * 0.4 && r.bottom > window.innerHeight * 0.5;
+        if (enGrand) { suite = 0; return; }
+        if (++suite < 2) return;
+        suite = 0;
+        b.classList.remove('panel-is-expanded');
+        sc.classList.remove('panel-expanded');
+        var bt = document.getElementById('btnExpandPanel');
+        if (bt) bt.title = 'Agrandir le panneau';
+    }, 1200);
 })();
