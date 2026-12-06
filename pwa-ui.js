@@ -14820,6 +14820,9 @@
             'html body.panel-is-expanded.detail-open #modernLayerControl#modernLayerControl{display:block!important;}' +
             // le bouton + des etiquettes, dans la meme teinte
             'html body #cfEditTagAddBtn#cfEditTagAddBtn,html body #drawTagInput#drawTagInput+button{background:#e7ecf1!important;color:#3d4a57!important;border:1px solid #c9d3dc!important;}' +
+            '.pwaPcSection .pwaPcTerme{font:400 14px/1.5 var(--sans,Archivo,Segoe UI,sans-serif);color:#262330;}' +
+            '.pwaPcSection .pwaPcTerme a{color:#262330;text-decoration:underline;text-decoration-color:#aeb4b2;text-underline-offset:3px;}' +
+            '.pwaPcSection .pwaPcId{font:400 12px/1.5 "DM Mono",ui-monospace,monospace;color:#8a7f76;margin-left:6px;}' +
             FF + '.hypotheses-header{border-left:0!important;padding-left:0!important;color:#262330!important;}' +
             FF + '.pwaSobreSym,' + MM + '.pwaSobreSym{display:inline-block!important;vertical-align:-2px!important;margin-left:8px!important;line-height:0!important;}' +
             FF + '.pwaSobreSym svg,' + MM + '.pwaSobreSym svg{display:block!important;width:16px!important;height:16px!important;}' +
@@ -14853,7 +14856,62 @@
         }
         marque(titre, type, coul);
     }
+    // Termes PACTOLS d'un element, affiches dans la fiche et le resume : libelle (lien vers la notice
+    // du thesaurus) et identifiant (2026-12-06).
+    function htmlPactols(liste) {
+        return liste.map(function (x) {
+            var lab = String(x.label || '').replace(/[<>&"]/g, ''), uri = String(x.uri || '').replace(/["<>]/g, '');
+            var idt = String(x.id || '').replace(/[<>&"]/g, '');
+            return '<div class="pwaPcTerme">' + (/^https?:/.test(uri) ? '<a href="' + uri + '" target="_blank" rel="noopener">' + lab + '</a>' : lab)
+                + (idt ? ' <span class="pwaPcId">n° ' + idt + '</span>' : '') + '</div>';
+        }).join('');
+    }
+    function listePactols(f) {
+        var l = f && f.pactols;
+        if (typeof l === 'string') { try { l = JSON.parse(l); } catch (e) { l = null; } }
+        return (Array.isArray(l) ? l : []).filter(function (x) { return x && x.label; });
+    }
+    function poseSection(hote, avant, id, liste) {
+        var ex = document.getElementById(id);
+        var cle = JSON.stringify(liste);
+        if (!liste.length) { if (ex) ex.remove(); return; }
+        if (ex && ex.getAttribute('data-c') === cle && ex.parentNode === hote) return;
+        if (ex) ex.remove();
+        var s = document.createElement('div');
+        s.className = 'detail-section pwaPcSection'; s.id = id; s.setAttribute('data-c', cle);
+        s.innerHTML = '<div class="detail-section-title">Thésaurus PACTOLS</div><div class="pwaPcListe2">' + htmlPactols(liste) + '</div>';
+        if (avant && avant.parentNode === hote) hote.insertBefore(s, avant.nextSibling); else hote.appendChild(s);
+    }
+    function pactolsResume() {
+        var c = document.getElementById('detailCustomModalContent'), f = null;
+        try { f = (typeof currentDetailFeature !== 'undefined') ? currentDetailFeature : null; } catch (e) { f = null; }
+        if (!c) return;
+        var desc = document.getElementById('detailDescSection') || c.querySelector('.detail-header');
+        poseSection(desc ? desc.parentNode : c, desc, 'pwaPactolsResume', listePactols(f));
+    }
+    function pactolsFiche() {
+        var pan = document.getElementById('modernDetailPanel'), corps = document.getElementById('modernDetailBody');
+        var tEl = document.getElementById('modernDetailTitle');
+        if (!pan || !corps || !tEl) return;
+        var liste = [];
+        // seulement pour un element personnalise (il porte un champ "Type" colore), retrouve par son nom
+        var perso = [].some.call(corps.querySelectorAll('.detail-field'), function (ch) {
+            var lb = ch.querySelector('label'), v = ch.querySelector('.value');
+            return lb && v && serre(lb.textContent) === 'Type' && v.style && v.style.color;
+        });
+        if (perso) {
+            try {
+                var nom = serre(tEl.firstChild && tEl.firstChild.nodeType === 3 ? tEl.firstChild.textContent : tEl.textContent);
+                var memes = customFeaturesData.filter(function (x) { return x && serre(x.name) === nom; });
+                if (memes.length === 1) liste = listePactols(memes[0]);
+                else if (memes.length > 1) { var avec = memes.filter(function (x) { return listePactols(x).length; }); if (avec.length === 1 && memes.every(function (x) { return x === avec[0] || !listePactols(x).length; }) && memes.length === 1) liste = listePactols(avec[0]); }
+            } catch (e) {}
+        }
+        var premiere = corps.querySelector('.detail-section');
+        poseSection(corps, premiere, 'pwaPactolsFiche', liste);
+    }
     function symboleResume() {
+        pactolsResume();
         var titre = document.getElementById('detailTitle'), f = null;
         try { f = (typeof currentDetailFeature !== 'undefined') ? currentDetailFeature : null; } catch (e) { f = null; }
         if (!titre) return;
@@ -14902,6 +14960,7 @@
             descs[k].parentNode.insertBefore(ch, descs[k]);
         }
         symboleFiche();
+        pactolsFiche();
         if (grand && !grand.matches) return;
         // la description d'un element : le bloc a filet de couleur, sous la grille des champs
         var blocs = pan.querySelectorAll('.detail-body .detail-section > div[style*="border-left"]');
