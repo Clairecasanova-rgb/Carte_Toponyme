@@ -3278,6 +3278,8 @@
              : nature === 'water' ? 'lac'
              : nature === 'vallee' ? 'vallee'
              : nature === 'grotte' ? 'grotte'
+             : nature === 'rocher' ? 'rocher'
+             : nature === 'cap' ? 'cap'
              : nature === 'river' ? 'river' : 'peak';
     }
     // Eclaircit une couleur hex (#rrggbb) vers un gris clair: version
@@ -3297,14 +3299,16 @@
         var k = _vsKind(p && p.nature);
         var full = k === 'col' ? '#6f5f96' : k === 'village' ? '#b5342b'
                  : k === 'lac' ? '#2f7fa0' : k === 'river' ? '#2f9a90'
-                 : k === 'vallee' ? '#5f7f4e' : k === 'grotte' ? '#4d4d57' : '#8a5a2b';
+                 : k === 'vallee' ? '#5f7f4e' : k === 'grotte' ? '#4d4d57'
+                 : k === 'rocher' ? '#8c7b6b' : k === 'cap' ? '#3f6f8f' : '#8a5a2b';
         return (p && p.visible) ? full: _vsPale(full);
     }
     function _vsPeakGlyph(nature) {
         var k = _vsKind(nature);
         return k === 'col' ? '∨' : k === 'village' ? '⌂'
              : k === 'lac' ? '≈' : k === 'river' ? '~'
-             : k === 'vallee' ? '∪' : k === 'grotte' ? '∩' : '▲';
+             : k === 'vallee' ? '∪' : k === 'grotte' ? '∩'
+             : k === 'rocher' ? '◊' : k === 'cap' ? '›' : '▲';
     }
     function _vsPtCol(kind, dist, R) {
         var t = Math.max(0, Math.min(1, (dist || 0) / (R || 1)));
@@ -3325,6 +3329,10 @@
             return 'rgb(' + mix(95, 165) + ',' + mix(127, 180) + ',' + mix(78, 160) + ')';
         if (kind === 'grotte')    // gris anthracite
             return 'rgb(' + mix(77, 160) + ',' + mix(77, 160) + ',' + mix(87, 168) + ')';
+        if (kind === 'rocher')    // taupe
+            return 'rgb(' + mix(140, 190) + ',' + mix(123, 180) + ',' + mix(107, 170) + ')';
+        if (kind === 'cap')       // bleu ardoise
+            return 'rgb(' + mix(63, 150) + ',' + mix(111, 175) + ',' + mix(143, 200) + ')';
         return 'rgb(' + mix(20, 150) + ',' + mix(150, 182) + ',' + mix(60, 172) + ')';
     }
     function _vsPtR(dist, R) {
@@ -3361,7 +3369,7 @@
         // (sommets / cols / villages / lacs / patrimoine / mes points).
         // Etat memorise en localStorage. catShow[k] === false -> masque.
         var catShow = { peak: true, col: true, village: true, lac: true,
-                        river: true, vallee: true, grotte: true, patri: true, cible: true };
+                        river: true, vallee: true, grotte: true, rocher: true, cap: true, patri: true, cible: true };
         try {
             var _cs = JSON.parse(localStorage.getItem('pwaVScamCats') || '{}');
             Object.keys(catShow).forEach(function(k) {
@@ -3391,9 +3399,13 @@
         // Compte les elements visibles par categorie, INDEPENDAMMENT du filtre
         // (pour afficher "Sommets 12" meme si la categorie est masquee).
         function catCounts() {
-            var c = { peak: 0, col: 0, village: 0, lac: 0, river: 0, vallee: 0, grotte: 0, patri: 0, cible: 0 };
-            (res.peaks || []).forEach(function(p) { if (p.visible) c[_vsKind(p.nature)]++; });
-            (res.patrimoine || []).forEach(function(p) { if (p.visible) c.patri++; });
+            var c = { peak: 0, col: 0, village: 0, lac: 0, river: 0, vallee: 0, grotte: 0, rocher: 0, cap: 0, patri: 0, cible: 0 };
+            // _tot : tout ce qui a ete recu dans le rayon, visible ou masque, pour afficher "2 / 7"
+            var tot = {};
+            (res.peaks || []).forEach(function(p) { var kk = _vsKind(p.nature); tot[kk] = (tot[kk] || 0) + 1; if (p.visible) c[kk]++; });
+            (res.patrimoine || []).forEach(function(p) { tot.patri = (tot.patri || 0) + 1; if (p.visible) c.patri++; });
+            (res.targets || []).forEach(function(t) { tot.cible = (tot.cible || 0) + 1; });
+            c._tot = tot;
             (res.targets || []).forEach(function(t) { if (t.visible) c.cible++; });
             return c;
         }
@@ -3680,7 +3692,9 @@
             lac:     ['#5aa8d8', '#2c6f9e'],   // bleu
             river:   ['#48bcbc', '#1c7575'],   // turquoise
             vallee:  ['#7fa06a', '#44603a'],   // vert mousse
-            grotte:  ['#7d7d8a', '#3a3a44']    // gris anthracite
+            grotte:  ['#7d7d8a', '#3a3a44'],   // gris anthracite
+            rocher:  ['#a8937f', '#5e5042'],   // taupe
+            cap:     ['#5f8fb0', '#2b5270']    // bleu ardoise
         };
         // 9 pictogrammes: sommet + 7 patrimoine + cible.
         // Chaque entree : white = Path2D fill blanc, dark = Path2D fill couleur kind
@@ -3695,6 +3709,15 @@
             grotte: {
                 white: P('M -6 -2 L -6 -8 Q -6 -13 0 -13 Q 6 -13 6 -8 L 6 -2 Z'),
                 dark:  P('M -2.8 -2 L -2.8 -6.5 Q -2.8 -9.4 0 -9.4 Q 2.8 -9.4 2.8 -6.5 L 2.8 -2 Z')
+            },
+            // rocher : un bloc a pans coupes ; cap : une pointe avancee
+            rocher: {
+                white: P('M -6 -2 L -6.5 -7 L -2.5 -12.5 L 3 -12 L 6.5 -6.5 L 5.5 -2 Z'),
+                dark:  P('M -1.5 -7.5 L 1.5 -9 L 2.6 -6 L -0.4 -5 Z')
+            },
+            cap: {
+                white: P('M -6.5 -11.5 L -1 -11.5 L 6.5 -7.5 L -1 -3.5 L -6.5 -3.5 Z'),
+                dark:  P('M 2.2 -7.5 L 4.6 -7.5 L 3.4 -6.6 Z')
             },
             peak: {
                 white: P('M -6 -2 L 0 -13 L 6 -2 Z'),
@@ -3809,6 +3832,8 @@
             else if (kind === 'river') { pinKind = 'river'; pictoKey = 'river'; }
             else if (kind === 'vallee') { pinKind = 'vallee'; pictoKey = 'vallee'; }
             else if (kind === 'grotte') { pinKind = 'grotte'; pictoKey = 'grotte'; }
+            else if (kind === 'rocher') { pinKind = 'rocher'; pictoKey = 'rocher'; }
+            else if (kind === 'cap') { pinKind = 'cap'; pictoKey = 'cap'; }
             else { pinKind = 'peak'; pictoKey = 'peak'; }
             var picto = PICTOS[pictoKey] || PICTOS['patri-fouille'];
             var pinPair = PIN_COLORS[pinKind] || PIN_COLORS.cible;
@@ -4259,7 +4284,9 @@
                     : (it.kind === 'lac') ? '#5ac8ee'
                     : (it.kind === 'river') ? '#5fd6cc'
                     : (it.kind === 'vallee') ? '#9cc486'
-                    : (it.kind === 'grotte') ? '#b4b4c0' : '#88c0d0';
+                    : (it.kind === 'grotte') ? '#b4b4c0'
+                    : (it.kind === 'rocher') ? '#c9b8a6'
+                    : (it.kind === 'cap') ? '#8fb6d2' : '#88c0d0';
                 var mk = L.circleMarker([it.lat, it.lon], {
                     radius: 3.5, color: '#000', fillColor: col,
                     fillOpacity: 1, weight: 1, interactive: false
@@ -4708,28 +4735,32 @@
             { k: 'river',   label: 'Rivières',       gl: '~', col: '#48bcbc' },
             { k: 'vallee',  label: 'Vallées / versants', gl: '∪', col: '#7fa06a' },
             { k: 'grotte',  label: 'Grottes',        gl: '∩', col: '#7d7d8a' },
+            { k: 'rocher',  label: 'Rochers',        gl: '◊', col: '#a8937f' },
+            { k: 'cap',     label: 'Caps',           gl: '›', col: '#5f8fb0' },
             { k: 'patri',   label: 'Patrimoine',     gl: '◆', col: '#e0458f' },
             { k: 'cible',   label: 'Mes points',     gl: '●', col: '#2e9e54' }
         ];
         function renderCatPane() {
+            // sous la barre du haut, quelle que soit sa hauteur (deux rangs sur telephone)
+            catPane.style.top = (Math.max(42, hud.offsetHeight) + 6) + 'px';
             var cc = catCounts();
-            var h = '<div style="font-weight:700;font-size:12px;padding:3px 8px 6px;'
-                + 'opacity:0.9;">Repères affichés</div>';
+            var h = '<div style="font-weight:700;font-size:12px;padding:3px 8px 2px;'
+                + 'opacity:0.9;">Repères affichés</div>'
+                + '<div style="font-size:11px;padding:0 8px 6px;opacity:0.65;">visibles depuis ce point / reçus dans le rayon</div>';
             CAT_DEFS.forEach(function(d) {
                 var on = catShow[d.k] !== false;
                 h += '<div data-cat="' + d.k + '" style="display:flex;align-items:center;'
                     + 'gap:9px;padding:7px 8px;cursor:pointer;border-radius:6px;'
                     + (on ? '' : 'opacity:0.45;') + '">'
-                    + '<span style="width:16px;text-align:center;font-size:14px;color:'
-                    + d.col + ';">' + d.gl + '</span>'
                     + '<span style="flex:1;">' + d.label + '</span>'
                     + '<span style="opacity:0.6;font-size:11px;min-width:18px;'
-                    + 'text-align:right;">' + (cc[d.k] || 0) + '</span>'
+                    + 'text-align:right;" title="visibles / reçus dans le rayon">' + (cc[d.k] || 0)
+                    + ((cc._tot && cc._tot[d.k]) ? ' / ' + cc._tot[d.k] : '') + '</span>'
                     + '<span style="width:34px;height:18px;border-radius:9px;display:block;'
                     + 'position:relative;background:'
-                    + (on ? '#4caf50' : 'rgba(255,255,255,0.25)') + ';">'
+                    + (on ? '#fff' : 'rgba(255,255,255,0.25)') + ';">'
                     + '<span style="position:absolute;top:2px;width:14px;height:14px;'
-                    + 'border-radius:50%;background:#fff;'
+                    + 'border-radius:50%;background:' + (on ? '#262330' : '#fff') + ';'
                     + (on ? 'right:2px;' : 'left:2px;') + '"></span></span></div>';
             });
             catPane.innerHTML = h;
@@ -4981,6 +5012,10 @@
             }
             var nOk = 0, seuil = Math.max(fmax * 0.35, 60);
             for (x = 0; x < SW; x++) { if (force[x] >= seuil) { ok[x] = 1; nOk++; } }
+            // image trop sombre ou sans contraste (nuit, objectif masque) : aucun calage, pour ne pas
+            // s'accrocher a du bruit
+            var lumMoy = 0; for (x = 0; x < lum.length; x += 7) lumMoy += lum[x]; lumMoy /= Math.ceil(lum.length / 7);
+            if (lumMoy < 28 || fmax < 160) return { err: 'Image trop sombre ou sans contraste' };
             if (nOk < SW * 0.4) return { err: 'Ligne de ciel non lisible dans l\'image' };
             // 2. recherche : cap (autour de la boussole), focale ; l'inclinaison est la mediane des ecarts
             var f0 = (Math.max(SW, SH) / 2) / Math.tan((HFOV_GRAND_COTE / 2) * Math.PI / 180);
@@ -5703,6 +5738,8 @@
                         else if (tg.natural === 'saddle' || tg.mountain_pass === 'yes') nature = 'col';
                         else if (tg.natural === 'valley') nature = 'vallee';
                         else if (tg.natural === 'cave_entrance') nature = 'grotte';
+                        else if (tg.natural === 'rock') nature = 'rocher';
+                        else if (tg.natural === 'cape') nature = 'cap';
                         else if (tg.natural === 'volcano') nature = 'volcano';
                         else if (tg.natural === 'peak') nature = 'peak';
                         else return;
@@ -5866,6 +5903,8 @@
                     else if (nat === 'Col') tags = { natural: 'saddle', name: pr.toponyme };
                     else if (nat === 'Vallée' || nat === 'Versant') tags = { natural: 'valley', name: pr.toponyme };
                     else if (nat === 'Grotte') tags = { natural: 'cave_entrance', name: pr.toponyme };
+                    else if (nat === 'Rochers' || nat === 'Rocher') tags = { natural: 'rock', name: pr.toponyme };
+                    else if (nat === 'Cap') tags = { natural: 'cape', name: pr.toponyme };
                     if (tags) els.push({ type: 'node', lat: pt[0], lon: pt[1], tags: tags });
                 });
                 (hab || []).forEach(function(f) {
@@ -6366,7 +6405,7 @@
                         if (typeof res._setCamItems === 'function') res._setCamItems();
                     }
                     var msg = [];
-                    if (pk && pk.length) msg.push(pk.length + ' repère(s) (sommets, cols, villages, vallées, grottes, eaux)');
+                    if (pk && pk.length) msg.push(pk.length + ' repère(s) (sommets, cols, villages, vallées, grottes, rochers, eaux)');
                     if (pa && pa.length) msg.push(pa.length + ' patrimoine');
                     if (msg.length) showToast(msg.join(' · ') + ' ajoutes a la vue.', 4500);
                 });
@@ -7080,7 +7119,7 @@
             '</div>' +
             '<div style="font-size:11px;color:#666;margin-bottom:8px;">Azimut horizontal x angle vertical. Couleur = distance. '
             + (res.targets ? res.targets.length: 0) + ' point(s) proche(s) · ' + nVis + ' visible(s)'
-            + ((res.peaks && res.peaks.length) ? ' · ' + res.peaks.length + ' repère(s) (sommets, cols, villages, vallées, grottes, eaux)' : '') + '.</div>' +
+            + ((res.peaks && res.peaks.length) ? ' · ' + res.peaks.length + ' repère(s) (sommets, cols, villages, vallées, grottes, rochers, eaux)' : '') + '.</div>' +
             (res.perspectiveURL ? '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
             '<button id="pwaVSmCyl" style="border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);background:var(--prim,#8b4513);color:#fff;">Panoramique</button>' +
             '<button id="pwaVSmPersp" style="border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);background:#eceeec;color:#262330;">Perspective</button>' +
@@ -7736,6 +7775,151 @@
         _vsLayer = null;
         Object.keys(_vsShownLayers).forEach(_vsRemoveFromMap);
     }
+    // INTERVISIBILITE entre les elements de la selection (2026-12-06). Pour chaque paire, le profil
+    // du terrain entre les deux points est demande a l'IGN ; les deux points se voient si la ligne
+    // tendue d'un oeil a l'autre (1,7 m au-dessus du sol aux deux bouts) passe au-dessus du relief,
+    // courbure terrestre comprise. Sol nu : ni vegetation ni bati. Le resultat est symetrique.
+    // Rien n'est ajoute a la carte sans demande : une fenetre "qui voit qui", et un bouton pour
+    // tracer (puis effacer) un trait fin entre les paires qui se voient.
+    var _ivLayer = null, IV_MAX = 15, IV_OEIL = 1.7;
+    function _ivPoints() {
+        var si = (typeof selectedItems !== 'undefined' && selectedItems) ? selectedItems : (window.selectedItems || []);
+        var cfd = (typeof customFeaturesData !== 'undefined' && customFeaturesData) ? customFeaturesData : [];
+        var out = [];
+        si.forEach(function(it) {
+            if (!it) return;
+            var la = null, lo = null;
+            if (it.isCustomFeature) {
+                for (var i = 0; i < cfd.length; i++) {
+                    if (cfd[i] && String(cfd[i].id) === String(it.customFeatureId)) {
+                        var g = cfd[i].geometry;
+                        if (g && g.type === 'Point') { la = g.coordinates[1]; lo = g.coordinates[0]; }
+                        break;
+                    }
+                }
+            }
+            if (la == null && typeof it.lat === 'number' && typeof it.lon === 'number') { la = it.lat; lo = it.lon; }
+            if (la == null && it.bounds) {
+                try {
+                    if (typeof it.bounds.getCenter === 'function') { var c = it.bounds.getCenter(); la = c.lat; lo = c.lng; }
+                    else if (it.bounds.length === 2) { la = (it.bounds[0][0] + it.bounds[1][0]) / 2; lo = (it.bounds[0][1] + it.bounds[1][1]) / 2; }
+                } catch(_e) {}
+            }
+            la = parseFloat(la); lo = parseFloat(lo);
+            if (isFinite(la) && isFinite(lo)) out.push({ nom: String(it.nom || 'Sans nom'), lat: la, lon: lo });
+        });
+        return out;
+    }
+    function _ivStart() {
+        if ((typeof isAppOffline === 'function') && isAppOffline()) { showToast('Intervisibilité : connexion requise (altimétrie IGN).', 5000); return; }
+        var pts = _ivPoints();
+        if (pts.length < 2) { showToast('Intervisibilité : sélectionner au moins deux éléments.', 5000); return; }
+        if (pts.length > IV_MAX) { showToast('Intervisibilité : ' + IV_MAX + ' éléments au plus (' + pts.length + ' sélectionnés).', 6000); return; }
+        // echantillons de chaque paire : un point tous les 30 m environ, 12 a 160 par paire
+        var paires = [], dem = pts.map(function(q) { return [q.lat, q.lon]; });
+        for (var i = 0; i < pts.length; i++) for (var j = i + 1; j < pts.length; j++) {
+            var d = _vsDist(pts[i].lat, pts[i].lon, pts[j].lat, pts[j].lon);
+            var nb = Math.max(12, Math.min(160, Math.round(d / 30)));
+            var deb = dem.length;
+            for (var k = 1; k < nb; k++) {
+                var t = k / nb;
+                dem.push([pts[i].lat + (pts[j].lat - pts[i].lat) * t, pts[i].lon + (pts[j].lon - pts[i].lon) * t]);
+            }
+            paires.push({ a: i, b: j, d: d, nb: nb, deb: deb });
+        }
+        _vsProgShow('Intervisibilité : altimétrie 0 / ' + dem.length + '...');
+        _vsFetchElev(dem, function(done, tot) { _vsProgSet('Intervisibilité : altimétrie ' + done + ' / ' + tot + '...'); })
+            .then(function(el) {
+                _vsProgHide();
+                var manq = {};
+                (el._manq || []).forEach(function(m) { manq[m] = 1; });
+                var voit = pts.map(function() { return []; }), sansAlt = [];
+                pts.forEach(function(q, qi) { if (manq[qi]) sansAlt.push(q.nom); });
+                paires.forEach(function(pr) {
+                    if (manq[pr.a] || manq[pr.b]) { pr.vu = null; return; }
+                    var za = el[pr.a] + IV_OEIL, zb = el[pr.b] + IV_OEIL, vu = true, marge = 1e9;
+                    for (var k = 1; k < pr.nb; k++) {
+                        var t = k / pr.nb, x = pr.d * t;
+                        // renflement de la Terre entre les deux points, refraction comprise
+                        var bosse = (1 - VS_K) * x * (pr.d - x) / (2 * VS_R);
+                        var libre = (za + (zb - za) * t) - (el[pr.deb + k - 1] + bosse);
+                        if (libre < marge) marge = libre;
+                        if (libre < 0) { vu = false; }
+                    }
+                    pr.vu = vu; pr.marge = marge;
+                    if (vu) { voit[pr.a].push(pr.b); voit[pr.b].push(pr.a); }
+                });
+                _ivFenetre(pts, paires, voit, sansAlt);
+            }).catch(function(err) {
+                _vsProgHide();
+                showToast('Intervisibilité : échec du calcul (' + (err && err.message ? err.message : 'erreur réseau') + ').', 6000);
+            });
+    }
+    function _ivFenetre(pts, paires, voit, sansAlt) {
+        var m = document.createElement('div');
+        m.id = 'pwaIvFen';
+        m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:100065;'
+            + 'display:flex;align-items:center;justify-content:center;padding:16px;font-family:var(--sans,Segoe UI,sans-serif);';
+        var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        (fsEl && !fsEl.contains(document.body) ? fsEl : document.body).appendChild(m);
+        var nbVu = paires.filter(function(p) { return p.vu === true; }).length;
+        var nbCalc = paires.filter(function(p) { return p.vu !== null; }).length;
+        var h = '<div style="' + _FEN.boite + 'max-width:440px;max-height:86vh;display:flex;flex-direction:column;">'
+            + '<h2 style="' + _FEN.titre + 'margin:0 0 4px;">Intervisibilité</h2>'
+            + '<div style="font:400 12px/1.5 var(--sans,Segoe UI,sans-serif);color:#8a7f76;margin-bottom:10px;">'
+            + nbVu + ' paire' + (nbVu > 1 ? 's' : '') + ' en vue directe sur ' + nbCalc
+            + ' · œil à ' + String(IV_OEIL).replace('.', ',') + ' m aux deux bouts, sol nu</div>'
+            + '<div style="overflow-y:auto;flex:1;border-top:1px solid #e0e4e3;">';
+        pts.forEach(function(q, i) {
+            var noms = voit[i].map(function(j) { return escapeHtml(pts[j].nom); });
+            h += '<div style="padding:9px 0;border-bottom:1px solid #e0e4e3;">'
+                + '<div style="font:600 13px/1.35 var(--sans,Segoe UI,sans-serif);color:#262330;">' + escapeHtml(q.nom)
+                + ' <span style="font-weight:400;color:#8a7f76;">voit ' + voit[i].length + ' sur ' + (pts.length - 1) + '</span></div>'
+                + '<div style="font:400 12px/1.45 var(--sans,Segoe UI,sans-serif);color:' + (noms.length ? '#262330' : '#8a7f76') + ';margin-top:2px;">'
+                + (noms.length ? noms.join(', ') : 'aucun autre élément de la sélection') + '</div></div>';
+        });
+        h += '</div>';
+        if (sansAlt.length) {
+            h += '<div style="font:400 12px/1.45 var(--sans,Segoe UI,sans-serif);color:#8a7f76;margin-top:8px;">Sans altitude IGN, non calculé : '
+                + sansAlt.map(escapeHtml).join(', ') + '</div>';
+        }
+        h += '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">'
+            + '<button id="pwaIvTrace" style="' + _FEN.bouton + 'width:auto;display:inline-block;padding:8px 14px;">'
+            + (_ivLayer ? 'Effacer les traits' : 'Tracer sur la carte') + '</button>'
+            + '<button id="pwaIvX" style="' + _FEN.bouton + 'width:auto;display:inline-block;padding:8px 14px;">Fermer</button></div></div>';
+        m.innerHTML = h;
+        if (typeof L !== 'undefined' && L.DomEvent) { L.DomEvent.disableClickPropagation(m); L.DomEvent.disableScrollPropagation(m); }
+        m.onclick = function(e) { if (e.target === m) m.remove(); };
+        m.querySelector('#pwaIvX').onclick = function() { m.remove(); };
+        m.querySelector('#pwaIvTrace').onclick = function() {
+            var map = findLeafletMap();
+            if (!map) return;
+            if (_ivLayer) { _ivClear(); this.textContent = 'Tracer sur la carte'; return; }
+            _ivLayer = L.layerGroup().addTo(map);
+            var ll = [];
+            paires.forEach(function(pr) {
+                if (pr.vu !== true) return;
+                var a = pts[pr.a], b = pts[pr.b];
+                L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { color: '#fff', weight: 4, opacity: 0.75, interactive: false }).addTo(_ivLayer);
+                L.polyline([[a.lat, a.lon], [b.lat, b.lon]], { color: '#262330', weight: 1.6, opacity: 0.95, interactive: false }).addTo(_ivLayer);
+                ll.push([a.lat, a.lon], [b.lat, b.lon]);
+            });
+            if (!ll.length) { _ivClear(); showToast('Aucune paire en vue directe : rien à tracer.', 4000); return; }
+            m.remove();
+            try { map.fitBounds(ll, { padding: [40, 40] }); } catch(_e) {}
+            showToast('Traits d\'intervisibilité tracés. Le bouton Intervisibilité permet de les effacer.', 5000);
+        };
+    }
+    function _ivClear() {
+        var map = findLeafletMap();
+        if (_ivLayer && map) { try { map.removeLayer(_ivLayer); } catch(_e) {} }
+        _ivLayer = null;
+    }
+    window._pwaIntervis = function() {
+        // des traits deja traces : le bouton les efface d'abord
+        if (_ivLayer) { _ivClear(); showToast('Traits d\'intervisibilité effacés.', 3000); return; }
+        _ivStart();
+    };
     window._pwaViewshed = _vsStart;
     window._pwaViewshedSaved = _vsManager;
     window._pwaViewshedClear = _vsClear;
@@ -14735,4 +14919,52 @@
         var c = e.target;
         if (c && c.id && FORMS[c.id]) reconnait(c);
     }, true);
+})();
+
+// =====================================================================
+// pwaIntervisBouton : bouton "Intervisibilité" dans l'onglet Sélection (2026-12-06).
+// Un seul bouton, au gabarit des autres actions rapides ; le calcul et la fenetre sont dans
+// window._pwaIntervis (pwa-ui.js, avec le champ de visibilite).
+// =====================================================================
+(function pwaIntervisBouton() {
+    if (window._pwaIntervisBouton) return;
+    window._pwaIntervisBouton = true;
+    function pose() {
+        var barre = document.getElementById('selectionQuickActions');
+        if (!barre) { setTimeout(pose, 900); return; }
+        if (document.getElementById('pwaBtnIntervis')) return;
+        var b = document.createElement('button');
+        b.className = 'quick-btn'; b.id = 'pwaBtnIntervis'; b.type = 'button';
+        b.title = 'Quels éléments de la sélection se voient entre eux';
+        b.textContent = 'Intervisibilité';
+        b.addEventListener('click', function (e) { e.preventDefault(); if (typeof window._pwaIntervis === 'function') window._pwaIntervis(); });
+        var avant = document.getElementById('btnMultiSelect');
+        if (avant && avant.parentNode === barre) barre.insertBefore(b, avant); else barre.appendChild(b);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(pose, 900); });
+    else setTimeout(pose, 900);
+    // la carte reconstruit parfois cette barre : le bouton est repose s'il a disparu
+    setInterval(function () { if (document.getElementById('selectionQuickActions') && !document.getElementById('pwaBtnIntervis')) pose(); }, 1500);
+})();
+
+// =====================================================================
+// pwaCorrigeModifier : le bouton "Modifier" de la fenetre de resume ne faisait rien (2026-12-06).
+// La carte fermait la fenetre (ce qui oublie l'element affiche) AVANT d'ouvrir l'edition avec cet
+// element, donc avec rien. On retient l'element d'abord. Defaut present depuis l'origine.
+// =====================================================================
+(function pwaCorrigeModifier() {
+    if (window._pwaCorrigeModifier) return;
+    window._pwaCorrigeModifier = true;
+    function pose() {
+        if (typeof window.detailEditFeature !== 'function' || typeof window.openEditCustomModal !== 'function') { setTimeout(pose, 900); return; }
+        window.detailEditFeature = function () {
+            var f = null;
+            try { f = (typeof currentDetailFeature !== 'undefined') ? currentDetailFeature : null; } catch (e) { f = null; }
+            if (!f) return;
+            try { if (typeof window.closeDetailModal === 'function') window.closeDetailModal(); } catch (e2) {}
+            window.openEditCustomModal(f);
+        };
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(pose, 900); });
+    else setTimeout(pose, 900);
 })();
