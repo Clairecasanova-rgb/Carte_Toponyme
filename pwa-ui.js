@@ -5662,7 +5662,34 @@
     //    ligne le plus proche de l'observateur.
     // Reseau requis (deja le cas pour l'altimetrie). Echec silencieux.
     function _vsFetchPeaks(res, done) {
-        function fin(arr) { res.peaks = arr || []; if (done) done(res.peaks); }
+        // sortie : au premier passage, la suite normale (done) ; au second (cours d'eau arrives
+        // apres coup), une simple mise a jour de la vue, de la camera et de la carte
+        var premierFait = false, apres = null;
+        var sortie = function(arr) {
+            res.peaks = arr || []; premierFait = true;
+            if (done) done(res.peaks);
+            if (apres) { var f = apres; apres = null; f(); }
+        };
+        function fin(arr) { sortie(arr); }
+        function suiteEaux(arr) {
+            if (!arr || !arr.length) { res.peaksEau = 'fait'; if (typeof res._setInfo === 'function') res._setInfo(); return; }
+            var deja = {};
+            (res.peaks || []).forEach(function(q) { deja[q.nature + '|' + q.name] = 1; });
+            res.peaks = arr; res.peaksEau = 'fait';
+            try {
+                if (_vsLayer && _vsLast === res) {
+                    arr.forEach(function(q) {
+                        if (deja[q.nature + '|' + q.name]) return;
+                        L.circleMarker([q.lat, q.lon], { radius: 4, weight: 2, color: '#fff', fillColor: _vsPeakDotCol(q), fillOpacity: 1 })
+                            .bindPopup(_vsPeakGlyph(q.nature) + ' ' + escapeHtml(q.name) + '<br>' + (q.visible ? 'VISIBLE' : 'masque') + ' · ' + Math.round(q.dist) + ' m').addTo(_vsLayer);
+                    });
+                }
+                res.panoramaURL = _vsBuildPanorama(res);
+                res.perspectiveURL = _vsBuildPanoramaPerspective(res);
+            } catch(_e) {}
+            if (typeof res._setPano === 'function') res._setPano();
+            if (typeof res._setCamItems === 'function') res._setCamItems();
+        }
         var b = res.bounds, rp = res.rayProf;
         if (!b || !rp) { fin([]); return; }
         var s = b[0][0], w = b[0][1], n = b[1][0], e = b[1][1];
@@ -5889,10 +5916,11 @@
                 });
             });
         }
-        Promise.all([wfs('BDTOPO_V3:detail_orographique', 3000), wfs('BDTOPO_V3:zone_d_habitation', 3000),
-                     (res.radiusM <= 10000) ? wfs('BDTOPO_V3:cours_d_eau', 600) : Promise.resolve([])])
+        // les cours d'eau (couche lourde) sont demandes en meme temps mais attendus a part
+        var pEau = (res.radiusM <= 10000) ? wfs('BDTOPO_V3:cours_d_eau', 600) : Promise.resolve([]);
+        Promise.all([wfs('BDTOPO_V3:detail_orographique', 3000), wfs('BDTOPO_V3:zone_d_habitation', 3000)])
             .then(function(lots) {
-                var oro = lots[0], hab = lots[1], eau = lots[2] || [];
+                var oro = lots[0], hab = lots[1], eau = [];
                 if (!oro && !hab) { osmChaine(); return; }
                 var els = [];
                 (oro || []).forEach(function(f) {
@@ -5915,20 +5943,29 @@
                     els.push({ type: 'node', lat: pt[0], lon: pt[1], tags: { place: imp <= 2 ? 'village' : 'hamlet', name: pr.toponyme } });
                 });
                 var nbPts = els.length;
-                eau.forEach(function(f) {
-                    var pr = f.properties || {}, g = f.geometry;
-                    if (!pr.toponyme || !g || !g.coordinates) return;
-                    var lignes = (g.type === 'LineString') ? [g.coordinates] : (g.type === 'MultiLineString' ? g.coordinates : []);
-                    lignes.forEach(function(l) {
-                        if (!l || l.length < 2) return;
-                        els.push({ type: 'way', tags: { waterway: 'river', name: pr.toponyme },
-                                   geometry: l.map(function(q) { return { lat: q[1], lon: q[0] }; }) });
-                    });
-                });
                 if (!nbPts) { osmChaine(); return; }
                 res.peaksSrc = 'IGN';
+                res.peaksEau = (res.radiusM <= 10000) ? 'attente' : 'fait';
                 try { localStorage.setItem(cleRep, JSON.stringify({ t: Date.now(), els: els.slice(0, nbPts) })); } catch(_e) {}
                 try { traite(els); } catch(_e2) { res.peaksErr = String(_e2); fin([]); }
+                // second temps : les cours d'eau, ajoutes quand ils arrivent
+                pEau.then(function(eauF) {
+                    var els2 = els.slice();
+                    (eauF || []).forEach(function(f) {
+                        var pr = f.properties || {}, g = f.geometry;
+                        if (!pr.toponyme || !g || !g.coordinates) return;
+                        var lignes = (g.type === 'LineString') ? [g.coordinates] : (g.type === 'MultiLineString' ? g.coordinates : []);
+                        lignes.forEach(function(l) {
+                            if (!l || l.length < 2) return;
+                            els2.push({ type: 'way', tags: { waterway: 'river', name: pr.toponyme },
+                                        geometry: l.map(function(q) { return { lat: q[1], lon: q[0] }; }) });
+                        });
+                    });
+                    if (els2.length === els.length) { suiteEaux(null); return; }
+                    // jamais avant la fin du premier passage, qui doit rendre la main a la suite normale
+                    var lance = function() { sortie = suiteEaux; try { traite(els2); } catch(_e3) { suiteEaux(null); } };
+                    if (premierFait) lance(); else apres = lance;
+                });
             });
     }
 
@@ -6387,6 +6424,10 @@
                 // Vue camera ouverte tot (auto-cam) : injecte les sommets
                 // des leur arrivee, sans attendre le patrimoine.
                 if (typeof res._setCamItems === 'function') res._setCamItems();
+                if (pk && pk.length) {
+                    try { res.panoramaURL = _vsBuildPanorama(res); res.perspectiveURL = _vsBuildPanoramaPerspective(res); } catch(_e) {}
+                }
+                if (typeof res._setPano === 'function') res._setPano();
                 _vsFetchPatrimoine(res, function(pa) {
                     if (pa && pa.length && _vsLayer) {
                         pa.forEach(function(p) {
@@ -7117,9 +7158,7 @@
             '<h2 style="margin:0;font-size:16px;color:#262330;">Vue tangentielle</h2>' +
             '<button id="pwaVSc" style="background:none;border:none;font-size:22px;cursor:pointer;color:#8a7f76;">&times;</button>' +
             '</div>' +
-            '<div style="font-size:11px;color:#666;margin-bottom:8px;">Azimut horizontal x angle vertical. Couleur = distance. '
-            + (res.targets ? res.targets.length: 0) + ' point(s) proche(s) · ' + nVis + ' visible(s)'
-            + ((res.peaks && res.peaks.length) ? ' · ' + res.peaks.length + ' repère(s) (sommets, cols, villages, vallées, grottes, rochers, eaux)' : '') + '.</div>' +
+            '<div id="pwaVSinfo" style="font-size:11px;line-height:1.5;color:#8a7f76;margin-bottom:8px;"></div>' +
             (res.perspectiveURL ? '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
             '<button id="pwaVSmCyl" style="border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);background:var(--prim,#8b4513);color:#fff;">Panoramique</button>' +
             '<button id="pwaVSmPersp" style="border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font:600 12px var(--sans,Segoe UI,sans-serif);background:#eceeec;color:#262330;">Perspective</button>' +
@@ -7546,7 +7585,24 @@
             pImg.src = _curPanoURL();
         }
         // Hook: rafraichir quand les sommets arrivent (asynchrone)
-        res._setPano = function() { reloadPano(); };
+        // Etat de la reception, mis a jour a chaque arrivee : mes points, reperes (IGN), patrimoine.
+        function majInfo() {
+            var el = m.querySelector('#pwaVSinfo');
+            if (!el) return;
+            var vis = function(a) { return (a || []).filter(function(q) { return q.visible; }).length; };
+            var t = [];
+            t.push((res.targets ? res.targets.length : 0) + ' de mes points dans le rayon, ' + vis(res.targets) + ' visible' + (vis(res.targets) > 1 ? 's' : ''));
+            if (res.peaksErr === true) t.push('repères indisponibles pour le moment');
+            else if (!res.peaks) t.push('repères (sommets, cols, villages) : réception en cours…');
+            else t.push(res.peaks.length + ' repère' + (res.peaks.length > 1 ? 's' : '') + ' reçu' + (res.peaks.length > 1 ? 's' : '') + ', ' + vis(res.peaks) + ' visible' + (vis(res.peaks) > 1 ? 's' : '')
+                + (res.peaksEau === 'attente' ? ' (cours d\u2019eau en cours…)' : ''));
+            if (res.patrimoine) t.push(res.patrimoine.length + ' patrimoine, ' + vis(res.patrimoine) + ' visible' + (vis(res.patrimoine) > 1 ? 's' : ''));
+            else if (res.peaks) t.push('patrimoine : en cours…');
+            el.textContent = t.join(' · ') + '. Seuls les visibles figurent sur la vue.';
+        }
+        majInfo();
+        res._setInfo = majInfo;
+        res._setPano = function() { reloadPano(); majInfo(); };
         // Bascule Panoramique <-> Perspective
         var bCyl = m.querySelector('#pwaVSmCyl');
         var bPersp = m.querySelector('#pwaVSmPersp');
