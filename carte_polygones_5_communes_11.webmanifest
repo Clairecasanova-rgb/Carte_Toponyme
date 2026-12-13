@@ -1,0 +1,37 @@
+{
+  "id": "/Carte_Toponyme/carte_polygones_5_communes_11.html",
+  "name": "Carte Casaluna",
+  "short_name": "Casaluna",
+  "description": "Carte des toponymes cadastraux corses",
+  "start_url": "carte_polygones_5_communes_11.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#eef0f0",
+  "theme_color": "#b8744a",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
